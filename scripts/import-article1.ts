@@ -17,6 +17,7 @@
  *
  * Run: npx tsx scripts/import-article1.ts
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -296,9 +297,28 @@ async function recoverPapArticle(supabase: SupabaseClient): Promise<void> {
     const filename = `pap-${String(counter).padStart(2, "0")}.${ext === "jpeg" ? "jpg" : ext}`;
     const filePath = path.join(PAP_MEDIA_DIR, filename);
     if (!fs.existsSync(filePath)) {
-      const imgRes = await fetch(absolute);
-      if (!imgRes.ok) throw new Error(`Failed to download PAP image ${absolute}: HTTP ${imgRes.status}`);
-      fs.writeFileSync(filePath, Buffer.from(await imgRes.arrayBuffer()));
+      const imgRes = await fetch(absolute, {
+        headers: {
+          "user-agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+          referer: PAP_URL,
+        },
+      });
+      if (imgRes.ok) {
+        fs.writeFileSync(filePath, Buffer.from(await imgRes.arrayBuffer()));
+      } else {
+        // Some CDNs block Node's TLS fingerprint (403) but serve curl fine.
+        try {
+          execFileSync("curl.exe", [
+            "-sL", "--fail", "-o", filePath,
+            "-H", "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+            "-H", `Referer: ${PAP_URL}`,
+            absolute,
+          ]);
+        } catch {
+          throw new Error(`Failed to download PAP image ${absolute}: HTTP ${imgRes.status} (curl fallback also failed)`);
+        }
+      }
     }
     const captionText = cleanText($fig.find("figcaption").text());
     const creditMatch = captionText.match(/^(.*?)(?:File photo:|Photo:)?\s*([^.!?]*)$/);
