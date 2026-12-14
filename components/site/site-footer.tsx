@@ -9,14 +9,16 @@ export function SiteFooter({ categories }: { categories: Category[] }) {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-16 bg-navy-900 text-cream">
-      <div className="shell grid gap-10 py-12 md:grid-cols-2 lg:grid-cols-4">
+    <footer className="mt-12 bg-navy-900 text-cream">
+      <div className="shell grid gap-10 py-10 md:grid-cols-2 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-3">
             <LogoMark className="size-10" />
             <div>
-              <p className="font-serif text-xl font-semibold leading-none text-white">Sauti Mtaani News</p>
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.4em] text-orange">News</p>
+              <p className="font-sans text-[17px] font-bold uppercase leading-tight tracking-wide text-white">
+                <span className="whitespace-nowrap">Sauti Mtaani</span> <span className="text-orange">News</span>
+              </p>
+              <p className="mt-0.5 text-xs italic leading-snug text-cream/70">Governance · Development · Community</p>
             </div>
           </div>
           <p className="mt-4 max-w-xs text-[13px] leading-6 text-cream/65">
@@ -49,7 +51,7 @@ export function SiteFooter({ categories }: { categories: Category[] }) {
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange">The newsroom</p>
           <ul className="mt-4 space-y-2.5 text-[13px]">
-            {FOOTER_NAV.map((item) => (
+            {FOOTER_NAV.filter((item) => process.env.RESEND_API_KEY || item.href !== "/#newsletter").map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className="text-cream/75 hover:text-white">
                   {item.label}

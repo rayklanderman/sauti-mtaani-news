@@ -5,6 +5,9 @@ import { NewsletterForm } from "@/components/site/newsletter-form";
 import { getRepository } from "@/lib/data";
 
 export async function NewsletterSection() {
+  // Subscription stays disabled until email delivery is actually configured.
+  if (!process.env.RESEND_API_KEY) return null;
+
   let consentText =
     "I agree to receive occasional email updates from Sauti Mtaani News. I can unsubscribe at any time.";
 
