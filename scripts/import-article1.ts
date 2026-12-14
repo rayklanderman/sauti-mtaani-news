@@ -405,7 +405,7 @@ async function recoverPapArticle(supabase: SupabaseClient): Promise<void> {
   }
 
   const failures: string[] = [];
-  const byRef = new Map<string, { id: string; storagePath: string }>();
+  const byRef = new Map<string, { id: string; storagePath: string; variants?: MediaAsset["variants"] }>();
   for (let i = 0; i < images.length; i++) {
     const image = images[i]!;
     const id = `11000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
@@ -528,7 +528,7 @@ async function main() {
 
   /* Media: upload + verify everything; abort finalization on any failure. */
   const failures: string[] = [];
-  const byRef = new Map<string, { id: string; storagePath: string }>();
+  const byRef = new Map<string, { id: string; storagePath: string; variants?: MediaAsset["variants"] }>();
   let mediaIndex = 0;
   for (const image of legacy.images) {
     if (!image.downloaded || !image.file) continue;
