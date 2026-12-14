@@ -255,7 +255,7 @@ function renderTable(node: RichTextNode): ReactNode {
 
   return (
     <div className="my-8 overflow-x-auto">
-      <table className="w-full border-collapse text-[14px] leading-6">
+      <table className="w-full min-w-[480px] border-collapse text-[14px] leading-6">
         {hasHeader && <thead>{<tr>{cells(first)}</tr>}</thead>}
         <tbody>{(hasHeader ? rest : rows).map((row, index) => <tr key={index}>{cells(row)}</tr>)}</tbody>
       </table>

@@ -122,7 +122,7 @@ function mapArticle(row: Row): Article {
     readingMinutes: row.reading_minutes,
     isFeatured: row.is_featured,
     isEditorsPick: row.is_editors_pick,
-    isBreakingCandidate: row.is_breaking_candidate,
+    isBreakingCandidate: row.is_breaking,
     seo: {
       title: row.seo_title,
       description: row.seo_description,
@@ -495,7 +495,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
       reading_minutes: derived.readingMinutes,
       is_featured: input.isFeatured,
       is_editors_pick: input.isEditorsPick,
-      is_breaking_candidate: input.isBreakingCandidate,
+      is_breaking: input.isBreakingCandidate,
       seo_title: input.seo.title,
       seo_description: input.seo.description,
       canonical_url: input.seo.canonicalUrl,
