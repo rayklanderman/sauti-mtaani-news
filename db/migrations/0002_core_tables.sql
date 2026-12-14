@@ -95,6 +95,110 @@ create index if not exists news_media_created_idx
   on public.news_media (created_at desc);
 
 -- ---------------------------------------------------------------------------
+-- Media write guard. Contributors may upload into private storage but must not
+-- promote media, change ownership or rewrite storage identity. Service-role
+-- operations (auth.uid() is null) remain able to publish approved derivatives.
+-- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
+-- Media identity validation. Every variant path must belong to its own asset,
+-- use a recognised derivative filename, and originals may never be disguised
+-- as derivatives. Runs for service-role writes too.
+-- ---------------------------------------------------------------------------
+create or replace function public.news_validate_media_identity(
+  p_id uuid,
+  p_storage_path text,
+  p_variants jsonb
+)
+returns void
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+declare
+  derivative jsonb := '{"hero":"hero.webp","medium":"medium.webp","thumb":"thumb.webp","og":"og.jpg","avif":"hero.avif"}'::jsonb;
+  entry record;
+begin
+  if p_storage_path not like p_id::text || '/original.%' then
+    raise exception 'Media storage path must be an original file for this asset'
+      using errcode = '23514';
+  end if;
+
+  for entry in select key, value from jsonb_each(coalesce(p_variants, '{}'::jsonb)) loop
+    if not derivative ? entry.key then
+      raise exception 'Unknown media derivative key: %', entry.key
+        using errcode = '23514';
+    end if;
+    if (entry.value ->> 'path') is distinct from p_id::text || '/' || (derivative ->> entry.key) then
+      raise exception 'Media derivative % does not belong to asset %', entry.key, p_id
+        using errcode = '23514';
+    end if;
+  end loop;
+end;
+$$;
+
+revoke all on function public.news_validate_media_identity(uuid, text, jsonb) from public;
+
+create or replace function public.news_guard_media_write()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  actor_role public.news_editor_role := public.news_current_role();
+begin
+  if tg_op = 'INSERT' then
+    perform public.news_validate_media_identity(new.id, new.storage_path, new.variants);
+    if actor_role = 'contributor' then
+      new.is_public := false;
+      new.published_at := null;
+      new.uploaded_by := auth.uid();
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and (
+    new.storage_path is distinct from old.storage_path
+    or new.variants is distinct from old.variants
+  ) then
+    perform public.news_validate_media_identity(new.id, new.storage_path, new.variants);
+  end if;
+
+  if auth.uid() is not null and (
+    new.id is distinct from old.id
+    or new.storage_path is distinct from old.storage_path
+    or new.mime_type is distinct from old.mime_type
+    or new.width is distinct from old.width
+    or new.height is distinct from old.height
+    or new.bytes is distinct from old.bytes
+    or new.variants is distinct from old.variants
+    or new.created_at is distinct from old.created_at
+  ) then
+    raise exception 'Media identity and storage metadata are immutable'
+      using errcode = '42501';
+  end if;
+
+  if actor_role = 'contributor' and auth.uid() is not null then
+    if new.is_public is distinct from old.is_public
+      or new.published_at is distinct from old.published_at
+      or new.uploaded_by is distinct from old.uploaded_by then
+      raise exception 'Contributors cannot change media publication or ownership fields'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.news_guard_media_write() from public;
+grant execute on function public.news_guard_media_write() to authenticated, service_role;
+
+drop trigger if exists news_media_guard on public.news_media;
+create trigger news_media_guard
+  before insert or update on public.news_media
+  for each row execute function public.news_guard_media_write();
+
+-- ---------------------------------------------------------------------------
 -- Articles
 -- ---------------------------------------------------------------------------
 create table if not exists public.news_articles (

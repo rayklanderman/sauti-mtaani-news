@@ -3,6 +3,7 @@ import type { MediaAsset, MediaVariant } from "@/lib/types";
 export type MediaVariantName = keyof MediaAsset["variants"];
 
 export function mediaUrlFor(variant: MediaVariant | undefined, storagePath: string): string {
+  if (variant?.publicUrl) return variant.publicUrl;
   const path = variant?.path ?? storagePath;
   return `/media/${path.replace(/^\/+/, "")}`;
 }

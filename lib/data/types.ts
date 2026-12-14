@@ -150,7 +150,10 @@ export interface NewsRepository {
   getMediaByPath(path: string): Promise<MediaAsset | null>;
   createMedia(asset: MediaAsset, actor: Actor): Promise<MediaAsset>;
   updateMedia(id: string, input: MediaInput, actor: Actor): Promise<MediaAsset>;
+  publishIfScheduled(id: string, publishedAt: string | null, actor: Actor, note?: string | null): Promise<Article | null>;
   publishMedia(ids: string[]): Promise<void>;
+  unpublishMedia(ids: string[]): Promise<void>;
+  setMediaVariants(id: string, variants: MediaAsset["variants"]): Promise<void>;
   deleteMedia(id: string, actor: Actor): Promise<void>;
 
   listAllCategories(): Promise<Category[]>;
