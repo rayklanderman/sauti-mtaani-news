@@ -76,7 +76,7 @@ export function ArticleCard({
   if (variant === "feature") {
     return (
       <article className="group grid gap-5 border-t border-rule pt-5 sm:grid-cols-5">
-        <Link href={href} className="block overflow-hidden bg-cream-dark sm:col-span-2" tabIndex={-1} aria-hidden="true">
+        <Link href={href} className="block self-start overflow-hidden bg-cream-dark sm:col-span-2" tabIndex={-1} aria-hidden="true">
           <NewsImage
             src={image}
             srcSet={srcSet}
@@ -113,7 +113,7 @@ export function ArticleCard({
           </h3>
           <p className="mt-1.5 text-[11px] text-ink-faint">{relativeTime(article.publishedAt)}</p>
         </div>
-        <Link href={href} className="w-24 shrink-0 overflow-hidden bg-cream-dark" tabIndex={-1} aria-hidden="true">
+        <Link href={href} className="w-24 shrink-0 self-start overflow-hidden bg-cream-dark" tabIndex={-1} aria-hidden="true">
           <NewsImage
             src={image}
             srcSet={srcSet}

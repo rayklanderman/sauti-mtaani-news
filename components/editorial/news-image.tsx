@@ -37,7 +37,7 @@ export function NewsImage({
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
       decoding="async"
-      className={cn("h-auto w-full object-cover", className)}
+      className={cn("block h-auto w-full object-cover", className)}
     />
   );
 }
