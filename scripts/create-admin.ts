@@ -55,6 +55,7 @@ async function findUserId(): Promise<string | null> {
   return null;
 }
 
+async function main() {
 const existingId = await findUserId();
 const userId =
   existingId ??
@@ -83,3 +84,9 @@ if (error) {
 
 console.log(`${existingId ? "Updated" : "Created"} newsroom ${role} account for ${email}.`);
 console.log("This account is separate from the civic platform; no civic permissions were granted.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

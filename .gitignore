@@ -10,3 +10,5 @@ test-results
 *.log
 content/media/legacy
 content/raw
+.vercel
+.env*
