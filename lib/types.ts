@@ -115,6 +115,8 @@ export interface MediaVariant {
   height: number;
   mimeType: string;
   bytes: number;
+  /** Absolute public URL once the derivative has been promoted. */
+  publicUrl?: string;
 }
 
 export interface MediaAsset {

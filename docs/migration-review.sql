@@ -1,4 +1,4 @@
-/* ============================================================\n   SAUTI MTAANI NEWS — COMPLETE NEWS-ONLY MIGRATION REVIEW\n   Target: shared project tdslxshxvcmxsbgnrjkk\n   Additive only. No civic table, function, bucket or policy is altered.\n   Apply 0001 -> 0002 -> 0003 -> 0004 in order.\n   ============================================================ */\n
+/* ============================================================\n   [PERSON_NAME] — COMPLETE NEWS-ONLY MIGRATION REVIEW (revised)\n   Target: shared project tdslxshxvcmxsbgnrjkk\n   Additive only. Apply 0001 -> 0002 -> 0003 -> 0004 -> 0005.\n   ============================================================ */\n
 -- =============================================================================
 -- Sauti Mtaani News — 0001: extensions and enumerated types
 -- Dedicated, prefixed identifiers so this schema can coexist safely with the
@@ -130,6 +130,63 @@ create index if not exists news_media_public_idx
   on public.news_media (is_public, published_at desc);
 create index if not exists news_media_created_idx
   on public.news_media (created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- Media write guard. Contributors may upload into private storage but must not
+-- promote media, change ownership or rewrite storage identity. Service-role
+-- operations (auth.uid() is null) remain able to publish approved derivatives.
+-- ---------------------------------------------------------------------------
+create or replace function public.news_guard_media_write()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  actor_role public.news_editor_role := public.news_current_role();
+begin
+  if tg_op = 'INSERT' then
+    if actor_role = 'contributor' then
+      new.is_public := false;
+      new.published_at := null;
+      new.uploaded_by := auth.uid();
+    end if;
+    return new;
+  end if;
+
+  if auth.uid() is not null and (
+    new.id is distinct from old.id
+    or new.storage_path is distinct from old.storage_path
+    or new.mime_type is distinct from old.mime_type
+    or new.width is distinct from old.width
+    or new.height is distinct from old.height
+    or new.bytes is distinct from old.bytes
+    or new.variants is distinct from old.variants
+    or new.created_at is distinct from old.created_at
+  ) then
+    raise exception 'Media identity and storage metadata are immutable'
+      using errcode = '42501';
+  end if;
+
+  if actor_role = 'contributor' and auth.uid() is not null then
+    if new.is_public is distinct from old.is_public
+      or new.published_at is distinct from old.published_at
+      or new.uploaded_by is distinct from old.uploaded_by then
+      raise exception 'Contributors cannot change media publication or ownership fields'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.news_guard_media_write() from public;
+grant execute on function public.news_guard_media_write() to authenticated, service_role;
+
+drop trigger if exists news_media_guard on public.news_media;
+create trigger news_media_guard
+  before insert or update on public.news_media
+  for each row execute function public.news_guard_media_write();
 
 -- ---------------------------------------------------------------------------
 -- Articles
@@ -500,7 +557,11 @@ create policy news_media_public_read on public.news_media
 drop policy if exists news_media_staff_read on public.news_media;
 create policy news_media_staff_read on public.news_media
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or is_public = true
+    or (public.news_is_staff() and uploaded_by = auth.uid())
+  );
 
 drop policy if exists news_media_staff_insert on public.news_media;
 create policy news_media_staff_insert on public.news_media
@@ -533,7 +594,10 @@ create policy news_articles_public_read on public.news_articles
 drop policy if exists news_articles_staff_read on public.news_articles;
 create policy news_articles_staff_read on public.news_articles
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or (public.news_is_staff() and created_by = auth.uid())
+  );
 
 drop policy if exists news_articles_staff_insert on public.news_articles;
 create policy news_articles_staff_insert on public.news_articles
@@ -591,7 +655,13 @@ create policy news_article_tags_public_read on public.news_article_tags
 drop policy if exists news_article_tags_staff_read on public.news_article_tags;
 create policy news_article_tags_staff_read on public.news_article_tags
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or exists (
+      select 1 from public.news_articles a
+      where a.id = article_id and a.created_by = auth.uid()
+    )
+  );
 
 drop policy if exists news_article_tags_staff_insert on public.news_article_tags;
 create policy news_article_tags_staff_insert on public.news_article_tags
@@ -655,7 +725,7 @@ create policy news_breaking_public_read on public.news_breaking_stories
 drop policy if exists news_breaking_staff_read on public.news_breaking_stories;
 create policy news_breaking_staff_read on public.news_breaking_stories
   for select to authenticated
-  using (public.news_is_staff());
+  using (public.news_can_edit_all());
 
 drop policy if exists news_breaking_editor_write on public.news_breaking_stories;
 create policy news_breaking_editor_write on public.news_breaking_stories
@@ -718,24 +788,32 @@ create policy news_views_editor_read on public.news_article_daily_views
   for select to authenticated
   using (public.news_can_edit_all());
 -- =============================================================================
--- Sauti Mtaani News — 0004: storage bucket, view counting, scheduled publication
+-- Sauti Mtaani News — 0004: storage, view counting, serverless rate limiting
+--
+-- Security posture:
+--   * news-media-private  : staff read; staff upload; owner/editor replace.
+--   * news-media-public   : world read; NO authenticated writes. Only the
+--                           service-role publication path may place derivatives.
+--   * privileged functions: executable by service_role only.
+--   * view aggregation     : article id checked, date derived server-side.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- Dedicated, private media bucket for drafts, originals and unpublished
--- derivatives. A separate public bucket receives only approved derivatives.
--- Published articles are streamed through /media/<path>; drafts and originals
--- are never world-readable.
+-- Buckets
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
-  ('news-media-private', 'news-media-private', false, 26214400, array['image/jpeg','image/png','image/webp','image/avif']),
-  ('news-media-public', 'news-media-public', true, 26214400, array['image/jpeg','image/png','image/webp','image/avif'])
+  ('news-media-private', 'news-media-private', false, 26214400,
+   array['image/jpeg','image/png','image/webp','image/avif']),
+  ('news-media-public', 'news-media-public', true, 26214400,
+   array['image/jpeg','image/png','image/webp','image/avif'])
 on conflict (id) do update
   set public = excluded.public,
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- Private bucket: newsroom staff may read; contributors may only touch their
+-- own objects; editors may replace/delete any newsroom object.
 drop policy if exists news_storage_staff_read on storage.objects;
 create policy news_storage_staff_read on storage.objects
   for select to authenticated
@@ -744,38 +822,109 @@ create policy news_storage_staff_read on storage.objects
 drop policy if exists news_storage_staff_insert on storage.objects;
 create policy news_storage_staff_insert on storage.objects
   for insert to authenticated
-  with check (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff());
+  with check (bucket_id = 'news-media-private' and public.news_is_staff());
 
 drop policy if exists news_storage_staff_update on storage.objects;
 create policy news_storage_staff_update on storage.objects
   for update to authenticated
-  using (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff())
-  with check (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff());
+  using (
+    bucket_id = 'news-media-private'
+    and (
+      public.news_can_edit_all()
+      or (public.news_is_staff() and owner = auth.uid())
+    )
+  )
+  with check (
+    bucket_id = 'news-media-private'
+    and (
+      public.news_can_edit_all()
+      or (public.news_is_staff() and owner = auth.uid())
+    )
+  );
 
 drop policy if exists news_storage_editor_delete on storage.objects;
 create policy news_storage_editor_delete on storage.objects
   for delete to authenticated
-  using (bucket_id in ('news-media-private','news-media-public') and public.news_can_edit_all());
+  using (
+    bucket_id = 'news-media-private'
+    and (public.news_can_edit_all() or (public.news_is_staff() and owner = auth.uid()))
+  );
 
+-- Public bucket: readable by everyone; write access is service-role only, so
+-- no authenticated policy grants INSERT/UPDATE/DELETE on this bucket.
 drop policy if exists news_storage_public_read on storage.objects;
 create policy news_storage_public_read on storage.objects
   for select to anon, authenticated
   using (bucket_id = 'news-media-public');
 
 -- ---------------------------------------------------------------------------
--- Privacy-preserving view counting. Raw visitor identifiers are never stored;
--- the route hashes the address with a rotating salt and the table keeps daily
--- aggregates only.
+-- Serverless-compatible rate limiting for the view endpoint. Only the
+-- service role may consume buckets.
 -- ---------------------------------------------------------------------------
-create or replace function public.news_record_view(p_article_id uuid, p_day date default current_date)
+create table if not exists public.news_rate_limits (
+  bucket_key   text primary key check (char_length(bucket_key) <= 200),
+  window_start timestamptz not null,
+  hits         integer not null default 0 check (hits >= 0),
+  updated_at   timestamptz not null default timezone('utc', now())
+);
+
+alter table public.news_rate_limits enable row level security;
+
+create or replace function public.news_consume_rate_limit(
+  p_key text,
+  p_limit integer,
+  p_window_seconds integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_window timestamptz := to_timestamp(
+    floor(extract(epoch from clock_timestamp()) / p_window_seconds) * p_window_seconds
+  );
+  current_hits integer;
+begin
+  if p_limit < 1 or p_window_seconds < 1 then
+    return false;
+  end if;
+
+  insert into public.news_rate_limits (bucket_key, window_start, hits, updated_at)
+  values (p_key, current_window, 1, timezone('utc', now()))
+  on conflict (bucket_key) do update
+    set hits = case
+                 when public.news_rate_limits.window_start = current_window
+                   then public.news_rate_limits.hits + 1
+                 else 1
+               end,
+        window_start = current_window,
+        updated_at = timezone('utc', now())
+  returning hits into current_hits;
+
+  return current_hits <= p_limit;
+end;
+$$;
+
+revoke all on function public.news_consume_rate_limit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.news_consume_rate_limit(text, integer, integer) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- View counting. The caller supplies only the article id; the aggregate date
+-- is derived in UTC. Publication is validated. Service-role only.
+-- ---------------------------------------------------------------------------
+create or replace function public.news_record_view(p_article_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  view_day date := (timezone('utc', now()))::date;
 begin
   if not exists (
-    select 1 from public.news_articles
+    select 1
+    from public.news_articles
     where id = p_article_id
       and status = 'published'
       and published_at is not null
@@ -785,7 +934,7 @@ begin
   end if;
 
   insert into public.news_article_daily_views (article_id, day, views)
-  values (p_article_id, p_day, 1)
+  values (p_article_id, view_day, 1)
   on conflict (article_id, day)
   do update set views = public.news_article_daily_views.views + 1;
 
@@ -795,37 +944,51 @@ begin
 end;
 $$;
 
-revoke all on function public.news_record_view(uuid, date) from public;
-grant execute on function public.news_record_view(uuid, date) to anon, authenticated;
+revoke all on function public.news_record_view(uuid) from public, anon, authenticated;
+grant execute on function public.news_record_view(uuid) to service_role;
 
--- ---------------------------------------------------------------------------
--- Scheduled publication. Called opportunistically by the reader path and by
--- the authenticated cron route. Runs as definer so it can flip due drafts
--- without granting anyone UPDATE rights on articles.
--- ---------------------------------------------------------------------------
-create or replace function public.news_publish_due()
-returns integer
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  affected integer;
-begin
-  update public.news_articles
-     set status = 'published',
-         published_at = coalesce(scheduled_for, timezone('utc', now()))
-   where status = 'scheduled'
-     and scheduled_for is not null
-     and scheduled_for <= timezone('utc', now());
+comment on function public.news_record_view(uuid) is
+  'Service-role-only view aggregation. Validates publication and derives the day in UTC.';
 
-  get diagnostics affected = row_count;
-  return affected;
-end;
-$$;
+-- Scheduled publishing is intentionally NOT exposed as a database RPC. It runs
+-- through the authenticated server job, which can also publish approved media,
+-- write an audit entry and invalidate caches in one transaction of work.
+-- =============================================================================
+-- [PERSON_NAME] News — 0005: explicit grants
+-- [PERSON_NAME] normally provisions table grants automatically; stating them keeps
+-- local, preview and production behaviour identical. RLS still decides rows.
+-- Anonymous access is read-only and narrow.
+-- =============================================================================
 
-revoke all on function public.news_publish_due() from public;
-grant execute on function public.news_publish_due() to anon, authenticated;
+grant usage on schema public to anon, authenticated;
 
-comment on function public.news_publish_due() is
-  'Publishes scheduled articles whose time has arrived. Safe to call repeatedly.';
+grant select on
+  public.news_categories,
+  public.news_authors,
+  public.news_media,
+  public.news_articles,
+  public.news_tags,
+  public.news_article_tags,
+  public.news_breaking_stories,
+  public.news_settings
+to anon;
+
+grant select, insert, update on
+  public.news_articles,
+  public.news_categories,
+  public.news_authors,
+  public.news_media,
+  public.news_tags
+to authenticated;
+
+grant select, insert, delete on public.news_article_tags to authenticated;
+grant select, insert on public.news_article_revisions to authenticated;
+grant select, insert, update, delete on public.news_breaking_stories to authenticated;
+grant select, update on public.news_subscribers to authenticated;
+grant select, insert, update on public.news_settings to authenticated;
+grant select, insert on public.news_audit_logs to authenticated;
+grant select on public.news_article_daily_views to authenticated;
+grant select, insert, update, delete on public.news_editor_roles to authenticated;
+
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;

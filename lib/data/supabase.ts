@@ -772,7 +772,9 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
 
   async function publishMedia(ids: string[]): Promise<void> {
     if (!ids.length) return;
-    const { data, error } = await client
+    const db = admin;
+    if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to publish media.");
+    const { data, error } = await db
       .from("news_media")
       .update({ is_public: true, published_at: new Date().toISOString() })
       .in("id", ids)
@@ -780,6 +782,13 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
       .select("id");
     if (error) fail("media.publish", error);
     void data;
+  }
+
+  async function setMediaVariants(id: string, variants: MediaAsset["variants"]): Promise<void> {
+    const db = admin;
+    if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to promote media.");
+    const { error } = await db.from("news_media").update({ variants }).eq("id", id);
+    if (error) fail("media.variants", error);
   }
 
   async function deleteMedia(id: string, actor: Actor): Promise<void> {
@@ -1240,6 +1249,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     createMedia,
     updateMedia,
     publishMedia,
+    setMediaVariants,
     deleteMedia,
     listAllCategories,
     upsertCategory,

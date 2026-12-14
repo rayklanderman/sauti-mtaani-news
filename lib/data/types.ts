@@ -151,6 +151,7 @@ export interface NewsRepository {
   createMedia(asset: MediaAsset, actor: Actor): Promise<MediaAsset>;
   updateMedia(id: string, input: MediaInput, actor: Actor): Promise<MediaAsset>;
   publishMedia(ids: string[]): Promise<void>;
+  setMediaVariants(id: string, variants: MediaAsset["variants"]): Promise<void>;
   deleteMedia(id: string, actor: Actor): Promise<void>;
 
   listAllCategories(): Promise<Category[]>;

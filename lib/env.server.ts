@@ -58,14 +58,42 @@ export function supabaseAdminConfigured(): boolean {
 }
 
 /**
- * The repository is chosen at request time, never at build time, so that a
- * production build can succeed without secrets while a misconfigured
- * deployment still refuses to pretend it is a real newsroom.
+ * The repository is chosen at request time. In production a missing
+ * configuration is a hard failure rather than a silent filesystem fallback:
+ * a public news site must never serve stale build artefacts or local files as
+ * if they were live editorial data.
  */
 export function resolveDataSource(): "supabase" | "filesystem" {
   const override = serverEnv.dataSourceOverride;
-  if (override === "filesystem" || override === "supabase") return override;
-  return supabaseConfigured() ? "supabase" : "filesystem";
+  const isProduction = process.env.NODE_ENV === "production";
+  const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+
+  if (override === "filesystem") {
+    if (isProduction && !isBuild && process.env.NEWS_ALLOW_FILESYSTEM_IN_PRODUCTION !== "true") {
+      throw new Error(
+        "Filesystem data mode is disabled in production. Configure [PERSON_NAME], or set NEWS_ALLOW_FILESYSTEM_IN_PRODUCTION=true only for a controlled preview.",
+      );
+    }
+    return "filesystem";
+  }
+
+  if (override === "supabase") {
+    if (!supabaseConfigured()) {
+      throw new Error("NEWS_DATA_SOURCE=supabase requires NEXT_PUBLIC_SUPABASE_URL and a publishable key.");
+    }
+    return "supabase";
+  }
+
+  if (!supabaseConfigured()) {
+    if (isProduction && !isBuild) {
+      throw new Error(
+        "News data source is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.",
+      );
+    }
+    return "filesystem";
+  }
+
+  return "supabase";
 }
 
 export function assertProductionConfiguration(): string[] {

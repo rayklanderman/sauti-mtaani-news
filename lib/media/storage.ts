@@ -1,13 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { resolveDataSource, serverEnv, supabaseAdminConfigured } from "@/lib/env.server";
-import type { MediaAsset } from "@/lib/types";
+import { resolveDataSource, serverEnv, supabaseAdminConfigured, supabaseConfigured } from "@/lib/env.server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { MediaAsset } from "@/lib/types";
 
 import type { ProcessedImage } from "./process";
 
-const BUCKET = "news-media";
+const PRIVATE_BUCKET = "news-media-private";
+const PUBLIC_BUCKET = "news-media-public";
 
 export interface StoredImage {
   storagePath: string;
@@ -25,8 +27,22 @@ function safeJoin(root: string, relative: string): string {
   return target;
 }
 
+function requireAdmin() {
+  if (!supabaseAdminConfigured()) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for media storage operations.");
+  }
+  return supabaseAdmin();
+}
+
+export function publicStorageUrl(storagePath: string): string | null {
+  if (!supabaseConfigured()) return null;
+  const base = (serverEnv.supabaseUrl as string).replace(/\/+$/, "");
+  return `${base}/storage/v1/object/public/${PUBLIC_BUCKET}/${storagePath}`;
+}
+
+/** Uploads the original and every derivative into the PRIVATE bucket only. */
 export async function storeProcessedImage(id: string, processed: ProcessedImage): Promise<StoredImage> {
-  const files: { filename: string; buffer: Buffer; mimeType: string }[] = [
+  const files = [
     { filename: processed.original.filename, buffer: processed.original.buffer, mimeType: processed.original.mimeType },
     ...Object.values(processed.variants).map((variant) => ({
       filename: variant.filename,
@@ -36,13 +52,10 @@ export async function storeProcessedImage(id: string, processed: ProcessedImage)
   ];
 
   if (resolveDataSource() === "supabase") {
-    if (!supabaseAdminConfigured()) {
-      throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to upload media.");
-    }
-    const admin = supabaseAdmin();
+    const admin = requireAdmin();
     for (const file of files) {
       const { error } = await admin.storage
-        .from(BUCKET)
+        .from(PRIVATE_BUCKET)
         .upload(`${id}/${file.filename}`, file.buffer, {
           contentType: file.mimeType,
           cacheControl: "31536000",
@@ -58,7 +71,7 @@ export async function storeProcessedImage(id: string, processed: ProcessedImage)
     }
   }
 
-  const variant = (name: keyof ProcessedImage["variants"]): MediaAsset["variants"][keyof MediaAsset["variants"]] => {
+  const variant = (name: keyof ProcessedImage["variants"]) => {
     const file = processed.variants[name];
     return {
       path: `${id}/${file.filename}`,
@@ -81,6 +94,48 @@ export async function storeProcessedImage(id: string, processed: ProcessedImage)
   };
 }
 
+/**
+ * Copies approved derivatives from the private bucket into the public bucket.
+ * This is the ONLY path that can create public media. Originals are never
+ * copied. Called exclusively by the publication workflow (service role).
+ */
+export async function promoteMediaFiles(asset: MediaAsset): Promise<MediaAsset["variants"]> {
+  if (resolveDataSource() !== "supabase") {
+    const variants: MediaAsset["variants"] = {};
+    for (const [key, variant] of Object.entries(asset.variants)) {
+      if (!variant) continue;
+      variants[key as keyof MediaAsset["variants"]] = { ...variant, publicUrl: `/media/${variant.path}` };
+    }
+    return variants;
+  }
+
+  const admin = requireAdmin();
+  const next: MediaAsset["variants"] = {};
+
+  for (const [key, variant] of Object.entries(asset.variants)) {
+    if (!variant) continue;
+    if (key === "original") continue;
+
+    const { data, error } = await admin.storage.from(PRIVATE_BUCKET).download(variant.path);
+    if (error || !data) throw new Error(`Could not read derivative ${variant.path}: ${error?.message ?? "missing"}`);
+
+    const buffer = Buffer.from(await data.arrayBuffer());
+    const { error: uploadError } = await admin.storage
+      .from(PUBLIC_BUCKET)
+      .upload(variant.path, buffer, {
+        contentType: variant.mimeType,
+        cacheControl: "31536000",
+        upsert: true,
+      });
+    if (uploadError) throw new Error(`Could not promote ${variant.path}: ${uploadError.message}`);
+
+    const url = publicStorageUrl(variant.path);
+    next[key as keyof MediaAsset["variants"]] = { ...variant, ...(url ? { publicUrl: url } : {}) };
+  }
+
+  return next;
+}
+
 export async function readMediaFile(storagePath: string): Promise<{ buffer: Buffer; contentType: string } | null> {
   const clean = storagePath.replace(/^\/+/, "");
   if (!clean || clean.includes("..")) return null;
@@ -99,10 +154,31 @@ export async function readMediaFile(storagePath: string): Promise<{ buffer: Buff
   if (!contentType) return null;
 
   if (resolveDataSource() === "supabase") {
-    if (!supabaseAdminConfigured()) return null;
-    const { data, error } = await supabaseAdmin().storage.from(BUCKET).download(clean);
-    if (error || !data) return null;
-    return { buffer: Buffer.from(await data.arrayBuffer()), contentType };
+    const publicUrl = publicStorageUrl(clean);
+    if (publicUrl) {
+      try {
+        const response = await fetch(publicUrl, { cache: "no-store" });
+        if (response.ok) return { buffer: Buffer.from(await response.arrayBuffer()), contentType };
+      } catch {
+        // Fall through to the private bucket.
+      }
+    }
+
+    if (supabaseAdminConfigured()) {
+      const { data, error } = await supabaseAdmin().storage.from(PRIVATE_BUCKET).download(clean);
+      if (!error && data) return { buffer: Buffer.from(await data.arrayBuffer()), contentType };
+      return null;
+    }
+
+    // Authenticated staff preview from the private bucket, constrained by RLS.
+    try {
+      const client = await createSupabaseServerClient();
+      const { data, error } = await client.storage.from(PRIVATE_BUCKET).download(clean);
+      if (error || !data) return null;
+      return { buffer: Buffer.from(await data.arrayBuffer()), contentType };
+    } catch {
+      return null;
+    }
   }
 
   try {
@@ -115,15 +191,19 @@ export async function readMediaFile(storagePath: string): Promise<{ buffer: Buff
 
 export async function deleteMediaFiles(id: string): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+
   if (resolveDataSource() === "supabase") {
     if (!supabaseAdminConfigured()) return;
     const admin = supabaseAdmin();
-    const { data } = await admin.storage.from(BUCKET).list(id);
-    if (data?.length) {
-      await admin.storage.from(BUCKET).remove(data.map((file) => `${id}/${file.name}`));
+    for (const bucket of [PRIVATE_BUCKET, PUBLIC_BUCKET]) {
+      const { data } = await admin.storage.from(bucket).list(id);
+      if (data?.length) {
+        await admin.storage.from(bucket).remove(data.map((file) => `${id}/${file.name}`));
+      }
     }
     return;
   }
+
   try {
     await fs.rm(safeJoin(mediaRoot(), id), { recursive: true, force: true });
   } catch {

@@ -680,6 +680,15 @@ async function publishMedia(ids: string[]): Promise<void> {
   });
 }
 
+async function setMediaVariants(id: string, variants: MediaAsset["variants"]): Promise<void> {
+  await mutate((store) => {
+    const asset = store.media.find((item) => item.id === id);
+    if (!asset) throw new NotFoundError("That media item no longer exists.");
+    asset.variants = variants;
+    asset.updatedAt = now();
+  });
+}
+
 async function deleteMedia(id: string, actor: Actor): Promise<void> {
   if (!canEditAll(actor)) throw new ForbiddenError("Only editors can delete media.");
   await mutate((store) => {
@@ -1069,6 +1078,7 @@ export const filesystemRepository: NewsRepository = {
   createMedia,
   updateMedia,
   publishMedia,
+  setMediaVariants,
   deleteMedia,
   listAllCategories,
   upsertCategory,

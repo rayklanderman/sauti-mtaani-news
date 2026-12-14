@@ -95,6 +95,63 @@ create index if not exists news_media_created_idx
   on public.news_media (created_at desc);
 
 -- ---------------------------------------------------------------------------
+-- Media write guard. Contributors may upload into private storage but must not
+-- promote media, change ownership or rewrite storage identity. Service-role
+-- operations (auth.uid() is null) remain able to publish approved derivatives.
+-- ---------------------------------------------------------------------------
+create or replace function public.news_guard_media_write()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  actor_role public.news_editor_role := public.news_current_role();
+begin
+  if tg_op = 'INSERT' then
+    if actor_role = 'contributor' then
+      new.is_public := false;
+      new.published_at := null;
+      new.uploaded_by := auth.uid();
+    end if;
+    return new;
+  end if;
+
+  if auth.uid() is not null and (
+    new.id is distinct from old.id
+    or new.storage_path is distinct from old.storage_path
+    or new.mime_type is distinct from old.mime_type
+    or new.width is distinct from old.width
+    or new.height is distinct from old.height
+    or new.bytes is distinct from old.bytes
+    or new.variants is distinct from old.variants
+    or new.created_at is distinct from old.created_at
+  ) then
+    raise exception 'Media identity and storage metadata are immutable'
+      using errcode = '42501';
+  end if;
+
+  if actor_role = 'contributor' and auth.uid() is not null then
+    if new.is_public is distinct from old.is_public
+      or new.published_at is distinct from old.published_at
+      or new.uploaded_by is distinct from old.uploaded_by then
+      raise exception 'Contributors cannot change media publication or ownership fields'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.news_guard_media_write() from public;
+grant execute on function public.news_guard_media_write() to authenticated, service_role;
+
+drop trigger if exists news_media_guard on public.news_media;
+create trigger news_media_guard
+  before insert or update on public.news_media
+  for each row execute function public.news_guard_media_write();
+
+-- ---------------------------------------------------------------------------
 -- Articles
 -- ---------------------------------------------------------------------------
 create table if not exists public.news_articles (

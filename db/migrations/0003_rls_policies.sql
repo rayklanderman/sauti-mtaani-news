@@ -147,7 +147,11 @@ create policy news_media_public_read on public.news_media
 drop policy if exists news_media_staff_read on public.news_media;
 create policy news_media_staff_read on public.news_media
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or is_public = true
+    or (public.news_is_staff() and uploaded_by = auth.uid())
+  );
 
 drop policy if exists news_media_staff_insert on public.news_media;
 create policy news_media_staff_insert on public.news_media
@@ -180,7 +184,10 @@ create policy news_articles_public_read on public.news_articles
 drop policy if exists news_articles_staff_read on public.news_articles;
 create policy news_articles_staff_read on public.news_articles
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or (public.news_is_staff() and created_by = auth.uid())
+  );
 
 drop policy if exists news_articles_staff_insert on public.news_articles;
 create policy news_articles_staff_insert on public.news_articles
@@ -238,7 +245,13 @@ create policy news_article_tags_public_read on public.news_article_tags
 drop policy if exists news_article_tags_staff_read on public.news_article_tags;
 create policy news_article_tags_staff_read on public.news_article_tags
   for select to authenticated
-  using (public.news_is_staff());
+  using (
+    public.news_can_edit_all()
+    or exists (
+      select 1 from public.news_articles a
+      where a.id = article_id and a.created_by = auth.uid()
+    )
+  );
 
 drop policy if exists news_article_tags_staff_insert on public.news_article_tags;
 create policy news_article_tags_staff_insert on public.news_article_tags
@@ -302,7 +315,7 @@ create policy news_breaking_public_read on public.news_breaking_stories
 drop policy if exists news_breaking_staff_read on public.news_breaking_stories;
 create policy news_breaking_staff_read on public.news_breaking_stories
   for select to authenticated
-  using (public.news_is_staff());
+  using (public.news_can_edit_all());
 
 drop policy if exists news_breaking_editor_write on public.news_breaking_stories;
 create policy news_breaking_editor_write on public.news_breaking_stories
