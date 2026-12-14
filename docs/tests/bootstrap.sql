@@ -65,3 +65,25 @@ create table if not exists public.civic_polls (
   title text not null
 );
 insert into public.civic_polls (title) values ('Civic fixture poll');
+
+-- Deliberately restricted civic object: proves news migrations do not widen it.
+create table if not exists public.civic_secret (
+  id integer primary key,
+  secret text not null
+);
+revoke all on public.civic_secret from public, anon, authenticated;
+grant select on public.civic_secret to service_role;
+insert into public.civic_secret (id, secret) values (1, 'civic-only')
+on conflict (id) do nothing;
+
+-- Pre-migration ACL snapshot for every civic/public relation and the schema.
+create table if not exists public.civic_acl_snapshot as
+select c.relname as object_name, coalesce(c.relacl::text, '') as acl
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p');
+
+create table if not exists public.civic_schema_acl_snapshot as
+select coalesce(n.nspacl::text, '') as acl
+from pg_namespace n
+where n.nspname = 'public';

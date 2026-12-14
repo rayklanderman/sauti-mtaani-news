@@ -8,6 +8,8 @@ import type { MediaAsset } from "@/lib/types";
 
 import type { ProcessedImage } from "./process";
 
+import { assertPromotable } from "./promotion-policy";
+
 const PRIVATE_BUCKET = "news-media-private";
 const PUBLIC_BUCKET = "news-media-public";
 
@@ -100,6 +102,34 @@ export async function storeProcessedImage(id: string, processed: ProcessedImage)
  * copied. Called exclusively by the publication workflow (service role).
  */
 export async function promoteMediaFiles(asset: MediaAsset): Promise<MediaAsset["variants"]> {
+  assertPromotable(asset);
+
+  if (!["owned", "licensed", "cc-by", "public-domain"].includes(asset.rights)) {
+    throw new Error(
+      `Media ${asset.id} is not cleared for publication (rights: ${asset.rights}). Record the licence or permission first.`,
+    );
+  }
+  if (!asset.storagePath.startsWith(`${asset.id}/original.`)) {
+    throw new Error(`Media ${asset.id} has an invalid private storage identity.`);
+  }
+
+  const derivatives: Record<string, string> = {
+    hero: "hero.webp",
+    medium: "medium.webp",
+    thumb: "thumb.webp",
+    og: "og.jpg",
+    avif: "hero.avif",
+  };
+
+  for (const [key, variant] of Object.entries(asset.variants)) {
+    if (!variant) continue;
+    const expected = derivatives[key];
+    if (!expected) throw new Error(`Refusing to promote unknown derivative key: ${key}`);
+    if (variant.path !== `${asset.id}/${expected}`) {
+      throw new Error(`Refusing to promote a variant that does not belong to media ${asset.id}.`);
+    }
+  }
+
   if (resolveDataSource() !== "supabase") {
     const variants: MediaAsset["variants"] = {};
     for (const [key, variant] of Object.entries(asset.variants)) {
@@ -114,8 +144,8 @@ export async function promoteMediaFiles(asset: MediaAsset): Promise<MediaAsset["
 
   for (const [key, variant] of Object.entries(asset.variants)) {
     if (!variant) continue;
-    if (key === "original") continue;
-
+    const expected = derivatives[key];
+    if (!expected) continue;
     const { data, error } = await admin.storage.from(PRIVATE_BUCKET).download(variant.path);
     if (error || !data) throw new Error(`Could not read derivative ${variant.path}: ${error?.message ?? "missing"}`);
 
@@ -134,6 +164,17 @@ export async function promoteMediaFiles(asset: MediaAsset): Promise<MediaAsset["
   }
 
   return next;
+}
+
+export async function removePublicDerivatives(asset: MediaAsset): Promise<void> {
+  if (resolveDataSource() !== "supabase") return;
+  const admin = requireAdmin();
+  const paths = Object.values(asset.variants)
+    .map((variant) => variant?.path)
+    .filter((value): value is string => Boolean(value));
+  if (paths.length) {
+    await admin.storage.from(PUBLIC_BUCKET).remove(paths);
+  }
 }
 
 export async function readMediaFile(storagePath: string): Promise<{ buffer: Buffer; contentType: string } | null> {

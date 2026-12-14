@@ -791,6 +791,69 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     if (error) fail("media.variants", error);
   }
 
+  async function unpublishMedia(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const db = admin;
+    if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to withdraw media.");
+    const { error } = await db
+      .from("news_media")
+      .update({ is_public: false, published_at: null })
+      .in("id", ids);
+    if (error) fail("media.unpublish", error);
+  }
+
+  async function publishIfScheduled(
+    id: string,
+    publishedAt: string | null,
+    actor: Actor,
+    note: string | null = "Published by the scheduler",
+  ): Promise<Article | null> {
+    const db = admin;
+    if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for scheduled publication.");
+
+    const timestamp = new Date().toISOString();
+    const { data, error } = await db
+      .from("news_articles")
+      .update({
+        status: "published",
+        published_at: publishedAt ?? timestamp,
+        scheduled_for: null,
+        updated_by: actor.id,
+      })
+      .eq("id", id)
+      .eq("status", "scheduled")
+      .select("*")
+      .maybeSingle();
+
+    if (error) fail("article.publishIfScheduled", error);
+    if (!data) return null;
+
+    const article = mapArticle(data);
+    const { count } = await db
+      .from("news_article_revisions")
+      .select("revision_no", { count: "exact", head: true })
+      .eq("article_id", id);
+
+    await db.from("news_article_revisions").insert({
+      article_id: id,
+      revision_no: (count ?? 0) + 1,
+      snapshot: {
+        headline: article.headline,
+        standfirst: article.standfirst,
+        slug: article.slug,
+        status: article.status,
+        contentJson: article.contentJson,
+        seo: article.seo,
+        categoryId: article.categoryId,
+        authorId: article.authorId,
+      },
+      note,
+      created_by: actor.id,
+    });
+
+    return article;
+  }
+
   async function deleteMedia(id: string, actor: Actor): Promise<void> {
     if (!["admin", "editor"].includes(actor.role)) throw new ForbiddenError("Only editors can delete media.");
     const { count } = await client
@@ -1250,6 +1313,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     updateMedia,
     publishMedia,
     setMediaVariants,
+    unpublishMedia,
+    publishIfScheduled,
     deleteMedia,
     listAllCategories,
     upsertCategory,

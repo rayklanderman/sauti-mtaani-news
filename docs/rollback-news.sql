@@ -37,6 +37,8 @@ drop table if exists public.news_editor_roles;
 
 -- 3. Functions (storage policies already removed above).
 drop function if exists public.news_guard_media_write();
+drop function if exists public.news_validate_media_identity(uuid, text, jsonb);
+drop function if exists public.news_can_read_private_object(text);
 drop function if exists public.news_record_view(uuid);
 drop function if exists public.news_consume_rate_limit(text, integer, integer);
 drop function if exists public.news_set_updated_at();
@@ -50,8 +52,12 @@ drop type if exists public.news_subscriber_status;
 drop type if exists public.news_editor_role;
 drop type if exists public.news_article_status;
 
--- 5. Buckets last. This fails if objects remain, which is intentional: export
---    and remove the objects deliberately instead of silently orphaning them.
+-- 5. Empty the news buckets before deleting them. In production, export the
+--    objects and empty both buckets through the Storage API first; this row
+--    deletion is the SQL fallback for disposable/test environments.
+delete from storage.objects
+ where bucket_id in ('news-media-private', 'news-media-public');
+
 delete from storage.buckets
  where id in ('news-media-private', 'news-media-public');
 

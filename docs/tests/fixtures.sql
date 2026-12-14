@@ -55,10 +55,10 @@ update public.news_articles
 insert into public.news_media
   (id, storage_path, mime_type, width, height, bytes, alt_text, rights, uploaded_by)
 values
-  ('50000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001/hero.webp',
+  ('50000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001/original.jpg',
    'image/webp', 1600, 900, 1000, 'Contributor one image', 'owned',
    'cccccccc-0000-4000-8000-000000000001'),
-  ('50000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002/hero.webp',
+  ('50000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002/original.jpg',
    'image/webp', 1600, 900, 1000, 'Contributor two image', 'owned',
    'cccccccc-0000-4000-8000-000000000002')
 on conflict (id) do nothing;
@@ -80,3 +80,15 @@ on conflict (key) do nothing;
 
 insert into public.news_breaking_stories (text, created_by) values
   ('Fixture ticker item', 'bbbbbbbb-0000-4000-8000-000000000001');
+
+-- Storage fixtures. owner is null on purpose: service-role uploads must be
+-- governed by news_media ownership, not the storage owner column.
+insert into storage.objects (id, bucket_id, name, owner) values
+  ('60000000-0000-4000-8000-000000000001', 'news-media-private',
+   '50000000-0000-4000-8000-000000000001/original.jpg', null),
+  ('60000000-0000-4000-8000-000000000002', 'news-media-private',
+   '50000000-0000-4000-8000-000000000002/original.jpg', null),
+  ('60000000-0000-4000-8000-000000000003', 'news-media-public',
+   '50000000-0000-4000-8000-000000000001/original.jpg', null)
+on conflict (bucket_id, name) do nothing;
+

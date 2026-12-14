@@ -689,6 +689,49 @@ async function setMediaVariants(id: string, variants: MediaAsset["variants"]): P
   });
 }
 
+async function unpublishMedia(ids: string[]): Promise<void> {
+  await mutate((store) => {
+    store.media = store.media.map((asset) =>
+      ids.includes(asset.id) ? { ...asset, isPublic: false, publishedAt: null } : asset,
+    );
+  });
+}
+
+async function publishIfScheduled(
+  id: string,
+  publishedAt: string | null,
+  actor: Actor,
+  note: string | null = "Published by the scheduler",
+): Promise<Article | null> {
+  return mutate((store) => {
+    const existing = store.articles.find((article) => article.id === id);
+    if (!existing) throw new NotFoundError("That article no longer exists.");
+    if (existing.status !== "scheduled") return null;
+
+    const timestamp = now();
+    const updated: Article = {
+      ...existing,
+      status: "published",
+      publishedAt: publishedAt ?? timestamp,
+      scheduledFor: null,
+      updatedAt: timestamp,
+      updatedBy: actor.id,
+    };
+
+    store.articles = store.articles.map((article) => (article.id === id ? updated : article));
+    store.revisions.push({
+      id: randomUUID(),
+      articleId: id,
+      revisionNo: nextRevisionNo(store, id),
+      snapshot: snapshotOf(updated),
+      note,
+      createdBy: actor.id,
+      createdAt: timestamp,
+    });
+    return updated;
+  });
+}
+
 async function deleteMedia(id: string, actor: Actor): Promise<void> {
   if (!canEditAll(actor)) throw new ForbiddenError("Only editors can delete media.");
   await mutate((store) => {
@@ -1079,6 +1122,8 @@ export const filesystemRepository: NewsRepository = {
   updateMedia,
   publishMedia,
   setMediaVariants,
+  unpublishMedia,
+  publishIfScheduled,
   deleteMedia,
   listAllCategories,
   upsertCategory,

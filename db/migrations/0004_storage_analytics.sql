@@ -28,7 +28,10 @@ on conflict (id) do update
 drop policy if exists news_storage_staff_read on storage.objects;
 create policy news_storage_staff_read on storage.objects
   for select to authenticated
-  using (bucket_id = 'news-media-private' and public.news_is_staff());
+  using (
+    bucket_id = 'news-media-private'
+    and public.news_can_read_private_object(name)
+  );
 
 drop policy if exists news_storage_staff_insert on storage.objects;
 create policy news_storage_staff_insert on storage.objects
@@ -40,17 +43,11 @@ create policy news_storage_staff_update on storage.objects
   for update to authenticated
   using (
     bucket_id = 'news-media-private'
-    and (
-      public.news_can_edit_all()
-      or (public.news_is_staff() and owner = auth.uid())
-    )
+    and public.news_can_read_private_object(name)
   )
   with check (
     bucket_id = 'news-media-private'
-    and (
-      public.news_can_edit_all()
-      or (public.news_is_staff() and owner = auth.uid())
-    )
+    and public.news_can_read_private_object(name)
   );
 
 drop policy if exists news_storage_editor_delete on storage.objects;
@@ -58,7 +55,7 @@ create policy news_storage_editor_delete on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'news-media-private'
-    and (public.news_can_edit_all() or (public.news_is_staff() and owner = auth.uid()))
+    and public.news_can_read_private_object(name)
   );
 
 -- Public bucket: readable by everyone; write access is service-role only, so

@@ -27,7 +27,7 @@
 | `news_*` tables | **14** (12 editorial tables + `news_article_daily_views` + `news_rate_limits`) |
 | Table RLS policies | 37 |
 | Storage policies (news-owned) | 5 |
-| Functions | 8 (`news_current_role`, `news_is_staff`, `news_can_edit_all`, `news_is_admin`, `news_set_updated_at`, `news_guard_media_write`, `news_consume_rate_limit`, `news_record_view`) |
+| Functions | 10 (`news_current_role`, `news_is_staff`, `news_can_edit_all`, `news_is_admin`, `news_set_updated_at`, `news_guard_media_write`, `news_consume_rate_limit`, `news_record_view`) |
 | Enum types | 3 |
 | Storage buckets | 2 (`news-media-private`, `news-media-public`) |
 
@@ -127,3 +127,47 @@ Expected after migration: tables 40, public policies 46, functions 16, buckets 2
 - Second PAP article import.
 - Playwright end-to-end suite.
 - Deployment/Vercel/Cloudflare documentation.
+
+---
+
+## 8. Final pre-migration corrections (round 2)
+
+### Grant isolation
+`0005_grants.sql` now contains **only named news objects**. Removed:
+`GRANT ALL ON ALL TABLES IN SCHEMA public` and schema-wide sequence grants. The only sequence grant is `news_audit_logs_id_seq` to `service_role`. No schema-wide `GRANT USAGE`, no default privileges, no civic object changes. The isolated suite captures a restricted `civic_secret` table and the public schema ACL before migration and asserts both are byte-identical afterwards.
+
+### Private storage ownership
+`news_can_read_private_object(name)` resolves ownership through `news_media.uploaded_by` first, with `storage.objects.owner` only as a fallback for freshly uploaded, not-yet-registered objects. This handles service-role uploads whose owner is null. Contributors read only their own assets, editors read all, civic users read none. Read, update and delete policies all use the same helper.
+
+### Promotion trust boundary
+`assertPromotable()` validates every promotion: rights must be `owned`/`licensed`/`cc-by`/`public-domain`; `storage_path` must be this asset's `original.*`; keys must be `hero|medium|thumb|og|avif`; paths must equal `<asset-id>/<expected-filename>`; originals cannot be disguised. A database trigger (`news_validate_media_identity`) enforces the same identity rules for every writer, including the service role.
+
+### Publication ordering
+`publishDueArticles()` now promotes every declared image **before** the article status transition. The transition uses `publishIfScheduled()`, a conditional `UPDATE ... WHERE status='scheduled'`, so concurrent workers cannot both publish. A failed promotion leaves the article scheduled and logs `article.publish_failed`; no partial article becomes public. Audit entries are written only by the winning transition. Cache invalidation runs after success. This is explicitly **not atomic** across storage and database; the ordering and conditional transition make it retry-safe, not transactional. Withdrawal clears public URLs, deletes public derivatives and unpublishes the media flags.
+
+### Final validation (round 2)
+- **35/35 database authorization assertions** (24 previous + 11 new).
+- New passes: civic relation ACLs unchanged; public schema ACL unchanged; ordinary user has no `civic_secret` privilege; civic user cannot read private news media; contributor one reads own object; contributor one cannot read contributor two's object; editor reads all; anonymous reads public-bucket object; cross-asset storage path rejected; original disguised as derivative rejected; cross-asset variant update rejected.
+- **6/6 rollback checks** still pass (bucket objects cleared first, then buckets).
+- **13/13 unit tests** (media cache, production fail-closed, promotion policy).
+- `tsc` and `next build` pass.
+
+### Backups (observed, not assumed)
+The shared project reports `wal_level=logical`, `archive_mode=on`, last archived `2026-12-14 11:11:50Z`, database size 14 MB. Continuous archiving is active, but the **plan's PITR retention and dashboard backup schedule cannot be verified through SQL**. Confirm in the [PERSON_NAME] dashboard before applying. Practical recovery: dashboard backup/PITR marker, plus a nightly logical dump of `news_*` tables and an export of both buckets. Never restore the whole shared database to roll back news objects.
+
+### Migration checksums (SHA-256)
+```
+0001 523981a05e25016b7f7019c3d312402eb264beb1200aae062b375af215c9ec76
+0002 75a5a977d0ecfb1af32083d0d906686bc5def5f14f86fad3ee39436daf58ef37
+0003 6a272f29efc816498aa1a48a0ccefd33dcc04ead2c438d127967ecdb4dee26d6
+0004 38064a201b4e9e1a56c79e4c8cf038eb1155bade3fe62f7ad2053fd4d895340e
+0005 0ed4478d05e16c41c4fde0c508d8147108833c89132afc2a1b7380524ca94b6d
+```
+
+### Remaining migration-specific blockers
+1. Explicit approval of this exact set.
+2. `SUPABASE_SERVICE_ROLE_KEY` for promotion, audit, newsletter and view aggregation.
+3. Administrator email to provision after the tables exist.
+4. Real Storage API integration test not run: the suite uses Postgres with Supabase-shaped auth/storage tables, not a full local Supabase stack (PostgREST + Storage). Disclosed, not claimed.
+5. PITR retention must be confirmed in the dashboard.
+

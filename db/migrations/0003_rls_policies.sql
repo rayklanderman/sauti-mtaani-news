@@ -67,6 +67,34 @@ grant execute on function public.news_is_staff() to anon, authenticated;
 grant execute on function public.news_can_edit_all() to anon, authenticated;
 grant execute on function public.news_is_admin() to anon, authenticated;
 
+-- Private media access is decided by the application ownership model in
+-- news_media first, with the storage owner as a fallback for objects that were
+-- uploaded but not yet registered. Civic users never match either branch.
+create or replace function public.news_can_read_private_object(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.news_media m
+    where m.id::text = split_part(p_name, '/', 1)
+      and (m.uploaded_by = auth.uid() or public.news_can_edit_all())
+  )
+  or exists (
+    select 1
+    from storage.objects o
+    where o.bucket_id = 'news-media-private'
+      and o.name = p_name
+      and o.owner = auth.uid()
+  );
+$$;
+
+revoke all on function public.news_can_read_private_object(text) from public, anon;
+grant execute on function public.news_can_read_private_object(text) to authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- Enable RLS
 -- ---------------------------------------------------------------------------
