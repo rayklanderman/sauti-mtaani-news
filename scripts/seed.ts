@@ -5,7 +5,7 @@
  *   npm run seed            # idempotent
  *   npm run seed:reset      # removes the imported draft and re-imports it
  *
- * Works against the local filesystem store or a configured [PERSON_NAME] project.
+ * Works against the local filesystem store or a configured Supabase project.
  */
 import fs from "node:fs";
 import { createClient } from "@supabase/supabase-js";
@@ -23,7 +23,7 @@ import type { MediaAsset, RichTextDoc, RichTextNode } from "@/lib/types";
 
 const SYSTEM: Actor = {
   id: null,
-  email: "[EMAIL]",
+  email: "system@news.local",
   role: "admin",
 };
 
@@ -58,7 +58,7 @@ function repository(): NewsRepository {
   if (resolveDataSource() === "supabase") {
     if (!supabaseAdminConfigured()) {
       throw new Error(
-        "SUPABASE_SERVICE_ROLE_KEY is required to seed a [PERSON_NAME] project. Add it to .env.local.",
+        "SUPABASE_SERVICE_ROLE_KEY is required to seed a Supabase project. Add it to .env.local.",
       );
     }
     const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;

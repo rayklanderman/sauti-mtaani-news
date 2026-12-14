@@ -191,7 +191,9 @@ end;
 $$;
 
 revoke all on function public.news_guard_media_write() from public;
+revoke all on function public.news_validate_media_identity(uuid, text, jsonb) from public;
 grant execute on function public.news_guard_media_write() to authenticated, service_role;
+grant execute on function public.news_validate_media_identity(uuid, text, jsonb) to authenticated, service_role;
 
 drop trigger if exists news_media_guard on public.news_media;
 create trigger news_media_guard

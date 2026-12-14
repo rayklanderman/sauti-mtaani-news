@@ -9,8 +9,8 @@ const site = siteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(site),
   title: {
-    default: "[PERSON_NAME] — Governance, Development, Community",
-    template: "%s | [PERSON_NAME]",
+    default: "Sauti Mtaani News — Governance, Development, Community",
+    template: "%s | Sauti Mtaani News",
   },
   description: SITE.description,
   applicationName: SITE.name,
@@ -20,27 +20,27 @@ export const metadata: Metadata = {
   category: "news",
   alternates: {
     canonical: "/",
-    types: { "application/rss+xml": [{ url: "/rss.xml", title: "[PERSON_NAME] RSS" }] },
+    types: { "application/rss+xml": [{ url: "/rss.xml", title: "Sauti Mtaani News RSS" }] },
   },
   openGraph: {
     type: "website",
     siteName: SITE.name,
     locale: SITE.locale,
     url: site,
-    title: "[PERSON_NAME] — Governance, Development, Community",
+    title: "Sauti Mtaani News — Governance, Development, Community",
     description: SITE.description,
     images: [
       {
         url: "/brand/og-default.jpg",
         width: 1200,
         height: 630,
-        alt: "[PERSON_NAME] masthead",
+        alt: "Sauti Mtaani News masthead",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "[PERSON_NAME]",
+    title: "Sauti Mtaani News",
     description: SITE.description,
     images: ["/brand/og-default.jpg"],
   },
@@ -52,6 +52,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/brand/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/brand/favicon.svg",
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   manifest: "/manifest.webmanifest",
 };
@@ -65,7 +66,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-KE" suppressHydrationWarning>
+    <html lang="en-KE" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link
           rel="preload"

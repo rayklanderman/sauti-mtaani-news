@@ -21,7 +21,7 @@ export const serverEnv = {
     return clean(process.env.CRON_SECRET);
   },
   get devAdminEmail() {
-    return clean(process.env.NEWS_DEV_ADMIN_EMAIL) ?? "[EMAIL]";
+    return clean(process.env.NEWS_DEV_ADMIN_EMAIL) ?? "dev-admin@sauti.local";
   },
   get devAdminPassword() {
     return clean(process.env.NEWS_DEV_ADMIN_PASSWORD);
@@ -71,7 +71,7 @@ export function resolveDataSource(): "supabase" | "filesystem" {
   if (override === "filesystem") {
     if (isProduction && !isBuild && process.env.NEWS_ALLOW_FILESYSTEM_IN_PRODUCTION !== "true") {
       throw new Error(
-        "Filesystem data mode is disabled in production. Configure [PERSON_NAME], or set NEWS_ALLOW_FILESYSTEM_IN_PRODUCTION=true only for a controlled preview.",
+        "Filesystem data mode is disabled in production. Configure Supabase, or set NEWS_ALLOW_FILESYSTEM_IN_PRODUCTION=true only for a controlled preview.",
       );
     }
     return "filesystem";
@@ -116,3 +116,4 @@ export function assertProductionConfiguration(): string[] {
   }
   return problems;
 }
+

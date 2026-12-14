@@ -4,7 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { hashIp, setSessionCookie, clearSessionCookie, getSessionUser } from "@/lib/auth/session";
+import { setSessionCookie, clearSessionCookie, getSessionUser } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
 import { resolveDataSource, serverEnv, supabaseConfigured } from "@/lib/env.server";
 import { clientIp, rateLimit } from "@/lib/security/rate-limit";
@@ -42,7 +42,7 @@ function localUsers(): { email: string; password: string; role: EditorRole; name
   ];
   if (serverEnv.devEditorPassword) {
     users.push({
-      email: "editor@[PERSON_NAME]",
+      email: "editor@sauti.local",
       password: serverEnv.devEditorPassword,
       role: "editor",
       name: "News Editor",
@@ -51,7 +51,7 @@ function localUsers(): { email: string; password: string; role: EditorRole; name
   }
   if (serverEnv.devContributorPassword) {
     users.push({
-      email: "contributor@[PERSON_NAME]",
+      email: "contributor@sauti.local",
       password: serverEnv.devContributorPassword,
       role: "contributor",
       name: "Contributor",
@@ -83,7 +83,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     }
     const user = localUsers().find((entry) => entry.email === parsed.data.email.toLowerCase());
     if (!user || !matches(parsed.data.password, user.password)) {
-      await auditFailure(parsed.data.email, ip);
+      await auditFailure(parsed.data.email);
       return { status: "error", message: "The email or password is incorrect." };
     }
     const session: SessionUser = { id: user.id, email: user.email, role: user.role, displayName: user.name };
@@ -102,7 +102,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   });
 
   if (error || !data.user) {
-    await auditFailure(parsed.data.email, ip);
+    await auditFailure(parsed.data.email);
     return { status: "error", message: "The email or password is incorrect." };
   }
 
@@ -135,7 +135,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   redirect(safeNext(formData.get("next") as string | null));
 }
 
-async function auditFailure(email: string, ip: string | null) {
+export async function auditFailure(email: string) {
   try {
     await (await getRepository()).logAudit({
       actorId: null,
@@ -169,7 +169,7 @@ export async function requestPasswordResetAction(_prev: { status: string; messag
   if (resolveDataSource() === "filesystem" || !supabaseConfigured()) {
     return {
       status: "success",
-      message: "Local development mode uses the credentials in .env.local. Password reset email is only available with [PERSON_NAME] Auth configured.",
+      message: "Local development mode uses the credentials in .env.local. Password reset email is only available with Supabase Auth configured.",
     };
   }
   const supabase = await createSupabaseServerClient();
@@ -191,3 +191,5 @@ export async function updatePasswordAction(_prev: { status: string; message?: st
   if (error) return { status: "error", message: error.message };
   return { status: "success", message: "Password updated. You can now sign in." };
 }
+
+

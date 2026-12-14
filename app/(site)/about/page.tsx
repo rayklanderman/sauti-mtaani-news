@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "About, editorial standards and corrections",
   description:
-    "Who publishes [PERSON_NAME], how reporting is sourced and verified, our corrections policy, and how publication affiliations are disclosed.",
+    "Who publishes Sauti Mtaani News, how reporting is sourced and verified, our corrections policy, and how publication affiliations are disclosed.",
   alternates: { canonical: "/about" },
 };
 
@@ -17,12 +17,12 @@ export default function AboutPage() {
       <div className="border-b border-rule bg-cream">
         <div className="shell py-10">
           <p className="kicker">The newsroom</p>
-          <h1 className="mt-2 [PERSON_NAME]-3xl font-serif text-[36px] leading-[1.05] font-semibold text-navy sm:text-[52px]">
-            About [PERSON_NAME]
+          <h1 className="mt-2 max-w-3xl font-serif text-[36px] leading-[1.05] font-semibold text-navy sm:text-[52px]">
+            About Sauti Mtaani News
           </h1>
           <p className="mt-4 max-w-2xl text-[15px] leading-7 text-ink-muted">
-            [PERSON_NAME] reports on governance, development and community life in [ADDRESS]. It is a
-            separate publication from the [PERSON_NAME] civic participation platform, with its own
+            Sauti Mtaani News reports on governance, development and community life in Nairobi. It is a
+            separate publication from the Sauti Mtaani civic participation platform, with its own
             editorial desk, deployment and publishing workflow.
           </p>
         </div>
@@ -48,11 +48,11 @@ export default function AboutPage() {
           <section id="who">
             <h2 className="font-serif text-[28px] text-navy">Who we are</h2>
             <p className="mt-3 text-[15px] leading-7 text-ink-body">
-              [PERSON_NAME] is an editorial publication covering public leadership, public money and
+              Sauti Mtaani News is an editorial publication covering public leadership, public money and
               community life. Our reporting appears at <strong>news.sautimtaani.site</strong>. The civic
               platform at <strong>www.sautimtaani.site</strong> is operated separately and allows residents to
-              take part in voluntary polls and read public information. Editorial decisions are made by the
-              news desk, not by the operators of the civic platform.
+              take part in voluntary polls and read public information. Editorial decisions for this
+              publication are made by its own news desk.
             </p>
           </section>
 
@@ -104,18 +104,23 @@ export default function AboutPage() {
               misread.
             </p>
             <p className="mt-3 text-[15px] leading-7 text-ink-body">
-              To request a correction, email{" "}
-              <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-4">
-                {SITE.editorialEmail}
-              </a>{" "}
-              with the article URL and the specific passage.
+              To request a correction, contact the editorial desk
+              {SITE.editorialEmail.length > 0 ? (
+                <>
+                  {" "}at{" "}
+                  <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-4">
+                    {SITE.editorialEmail}
+                  </a>
+                </>
+              ) : null}
+              , with the article URL and the specific passage.
             </p>
           </section>
 
           <section id="polls">
             <h2 className="font-serif text-[28px] text-navy">Polling data</h2>
             <p className="mt-3 text-[15px] leading-7 text-ink-body">
-              The [PERSON_NAME] civic platform operates voluntary, self-selected online polls. Those results
+              The Sauti Mtaani civic platform operates voluntary, self-selected online polls. Those results
               are not a scientific or representative survey. When the newsroom references a poll figure, we
               state the retrieval date, link to the live results and methodology, and describe the limits of
               the data. We do not describe old figures as live results.
@@ -137,15 +142,28 @@ export default function AboutPage() {
           <section id="contact">
             <h2 className="font-serif text-[28px] text-navy">Contact</h2>
             <p className="mt-3 text-[15px] leading-7 text-ink-body">
-              Editorial desk:{" "}
-              <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-4">
-                {SITE.editorialEmail}
-              </a>
-              . General enquiries:{" "}
-              <a href={`mailto:${SITE.contactEmail}`} className="text-navy underline decoration-orange underline-offset-4">
-                {SITE.contactEmail}
-              </a>
-              . We publish our{" "}
+              {SITE.editorialEmail.length > 0 && (
+                <>
+                  Editorial desk:{" "}
+                  <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-4">
+                    {SITE.editorialEmail}
+                  </a>
+                  .{" "}
+                </>
+              )}
+              {SITE.contactEmail.length > 0 && (
+                <>
+                  General enquiries:{" "}
+                  <a href={`mailto:${SITE.contactEmail}`} className="text-navy underline decoration-orange underline-offset-4">
+                    {SITE.contactEmail}
+                  </a>
+                  .{" "}
+                </>
+              )}
+              {SITE.editorialEmail.length === 0 && SITE.contactEmail.length === 0 && (
+                <>Corrections and enquiries are handled by the editorial desk. </>
+              )}
+              We publish our{" "}
               <Link href="/privacy" className="text-navy underline decoration-orange underline-offset-4">
                 privacy notice
               </Link>{" "}

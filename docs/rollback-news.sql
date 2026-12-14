@@ -1,5 +1,5 @@
 -- =============================================================================
--- [PERSON_NAME] NEWS ONLY — rollback
+-- Sauti Mtaani NEWS ONLY — rollback
 --
 -- WARNING: destructive once real editorial content exists. Removing these
 -- tables permanently deletes articles, revisions, media metadata, subscribers

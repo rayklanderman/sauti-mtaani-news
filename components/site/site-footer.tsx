@@ -15,12 +15,12 @@ export function SiteFooter({ categories }: { categories: Category[] }) {
           <div className="flex items-center gap-3">
             <LogoMark className="size-10" />
             <div>
-              <p className="font-serif text-xl font-semibold leading-none text-white">[PERSON_NAME]</p>
+              <p className="font-serif text-xl font-semibold leading-none text-white">Sauti Mtaani News</p>
               <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.4em] text-orange">News</p>
             </div>
           </div>
           <p className="mt-4 max-w-xs text-[13px] leading-6 text-cream/65">
-            Governance · Development · Community. Independent reporting from [ADDRESS], Kenya.
+            Governance · Development · Community. Reporting from Nairobi, Kenya.
           </p>
           <a
             href={SITE.civic.url}
@@ -69,12 +69,14 @@ export function SiteFooter({ categories }: { categories: Category[] }) {
           <p className="mt-4 text-[13px] leading-6 text-cream/65">
             Corrections are published against the original article. Send documentation to the editorial desk.
           </p>
-          <a
-            href={`mailto:${SITE.editorialEmail}`}
-            className="mt-2 inline-block text-[13px] text-cream underline decoration-orange underline-offset-4 hover:text-white"
-          >
-            {SITE.editorialEmail}
-          </a>
+          {SITE.editorialEmail.length > 0 ? (
+            <a
+              href={`mailto:${SITE.editorialEmail}`}
+              className="mt-2 inline-block text-[13px] text-cream underline decoration-orange underline-offset-4 hover:text-white"
+            >
+              {SITE.editorialEmail}
+            </a>
+          ) : null}
           <div className="mt-5 flex items-center gap-3">
             <Link
               href="/rss.xml"
@@ -98,10 +100,10 @@ export function SiteFooter({ categories }: { categories: Category[] }) {
       <div className="border-t border-white/10">
         <div className="shell flex flex-col gap-3 py-5 text-[11px] text-cream/50 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {year} [PERSON_NAME]. All rights reserved. Published in [ADDRESS].
+            © {year} Sauti Mtaani News. All rights reserved. Published in Nairobi.
           </p>
           <p className="max-w-xl leading-5">
-            Polling data referenced in our reporting is operated by the [PERSON_NAME] civic platform. Figures
+            Polling data referenced in our reporting is operated by the Sauti Mtaani civic platform. Figures
             are dated snapshots, clearly attributed, and are not representative surveys.
           </p>
         </div>

@@ -8,7 +8,7 @@ import { parsePageParam } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Latest news",
-  description: "The most recent reporting from [PERSON_NAME].",
+  description: "The most recent reporting from Sauti Mtaani News.",
   alternates: { canonical: "/latest" },
 };
 

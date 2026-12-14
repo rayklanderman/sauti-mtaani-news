@@ -598,6 +598,12 @@ async function listRevisions(articleId: string): Promise<Revision[]> {
     .sort((a, b) => b.revisionNo - a.revisionNo);
 }
 
+async function listArticleTagIds(articleId: string): Promise<string[]> {
+  return readStore()
+    .articleTags.filter((link) => link.articleId === articleId)
+    .map((link) => link.tagId);
+}
+
 async function createRevision(articleId: string, actor: Actor, note: string | null): Promise<void> {
   await mutate((store) => {
     const article = store.articles.find((item) => item.id === articleId);
@@ -1114,6 +1120,7 @@ export const filesystemRepository: NewsRepository = {
   setArticleStatus,
   deleteArticle,
   listRevisions,
+  listArticleTagIds,
   createRevision,
   listMedia,
   getMedia,

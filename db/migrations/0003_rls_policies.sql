@@ -69,7 +69,8 @@ grant execute on function public.news_is_admin() to anon, authenticated;
 
 -- Private media access is decided by the application ownership model in
 -- news_media first, with the storage owner as a fallback for objects that were
--- uploaded but not yet registered. Civic users never match either branch.
+-- uploaded but not yet registered. Both branches require an active newsroom
+-- role, so a deactivated account cannot keep reading objects it used to own.
 create or replace function public.news_can_read_private_object(p_name text)
 returns boolean
 language sql
@@ -83,12 +84,15 @@ as $$
     where m.id::text = split_part(p_name, '/', 1)
       and (m.uploaded_by = auth.uid() or public.news_can_edit_all())
   )
-  or exists (
-    select 1
-    from storage.objects o
-    where o.bucket_id = 'news-media-private'
-      and o.name = p_name
-      and o.owner = auth.uid()
+  or (
+    public.news_is_staff()
+    and exists (
+      select 1
+      from storage.objects o
+      where o.bucket_id = 'news-media-private'
+        and o.name = p_name
+        and o.owner = auth.uid()
+    )
   );
 $$;
 

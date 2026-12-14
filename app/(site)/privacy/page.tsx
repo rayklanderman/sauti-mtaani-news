@@ -4,7 +4,7 @@ import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy notice",
-  description: "What [PERSON_NAME] collects, why, how long it is kept and how to exercise your data rights.",
+  description: "What Sauti Mtaani News collects, why, how long it is kept and how to exercise your data rights.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -21,12 +21,17 @@ export default function PrivacyPage() {
         <section>
           <h2 className="font-serif text-[24px] text-navy">Who controls your data</h2>
           <p className="mt-2">
-            [PERSON_NAME], [ADDRESS], Kenya, is the data controller for this website. Data-protection
-            enquiries can be sent to{" "}
-            <a href={`mailto:${SITE.contactEmail}`} className="text-navy underline decoration-orange underline-offset-4">
-              {SITE.contactEmail}
-            </a>
-            . The civic platform at sautimtaani.site is a separate service with its own privacy notice.
+            Sauti Mtaani News, Nairobi, Kenya, is the data controller for this website.
+            {SITE.contactEmail.length > 0 ? (
+              <>
+                {" "}Data-protection enquiries can be sent to{" "}
+                <a href={`mailto:${SITE.contactEmail}`} className="text-navy underline decoration-orange underline-offset-4">
+                  {SITE.contactEmail}
+                </a>
+                .
+              </>
+            ) : null}{" "}
+            The civic platform at sautimtaani.site is a separate service with its own privacy notice.
           </p>
         </section>
 
@@ -34,7 +39,7 @@ export default function PrivacyPage() {
           <h2 className="font-serif text-[24px] text-navy">What we collect</h2>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             <li>
-              <strong>[PERSON_NAME] subscriptions:</strong> your email address, the version of the consent
+              <strong>Sauti Mtaani News subscriptions:</strong> your email address, the version of the consent
               wording you accepted, the time of consent, a hashed form of your IP address and your browser
               user agent (for abuse prevention). Confirmation is double opt-in.
             </li>
@@ -43,7 +48,7 @@ export default function PrivacyPage() {
               per-visitor rows, profiles or advertising identifiers.
             </li>
             <li>
-              <strong>Staff accounts:</strong> for newsroom users, [PERSON_NAME] Auth stores the account
+              <strong>Staff accounts:</strong> for newsroom users, Supabase Auth stores the account
               email and session. Newsroom roles are stored in the news-specific roles table.
             </li>
             <li>

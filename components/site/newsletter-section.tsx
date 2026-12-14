@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/data";
 
 export async function NewsletterSection() {
   let consentText =
-    "I agree to receive occasional email updates from [PERSON_NAME]. I can unsubscribe at any time.";
+    "I agree to receive occasional email updates from Sauti Mtaani News. I can unsubscribe at any time.";
 
   try {
     const settings = await (await getRepository()).getSettings();

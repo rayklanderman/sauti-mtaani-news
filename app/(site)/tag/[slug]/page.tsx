@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!tag) return { title: "Topic not found", robots: { index: false } };
   return {
     title: `${tag.name} — reporting`,
-    description: `Reporting on ${tag.name} from [PERSON_NAME].`,
+    description: `Reporting on ${tag.name} from Sauti Mtaani News.`,
     alternates: { canonical: `/tag/${tag.slug}` },
   };
 }

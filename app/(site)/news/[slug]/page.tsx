@@ -176,7 +176,7 @@ export default async function ArticlePage({ params }: PageProps) {
                       {article.author.name}
                     </Link>
                   ) : (
-                    <span className="font-semibold text-navy">[PERSON_NAME] desk</span>
+                    <span className="font-semibold text-navy">Sauti Mtaani News desk</span>
                   )}
                 </span>
                 <time dateTime={article.publishedAt ?? undefined} className="inline-flex items-center gap-1.5">
@@ -294,11 +294,16 @@ export default async function ArticlePage({ params }: PageProps) {
 
                 <div className="mt-6 text-[12px] leading-6 text-ink-faint">
                   <p>
-                    Sources and documents referenced in this report are linked in the text. Corrections:
-                    email{" "}
-                    <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-2">
-                      the editorial desk
-                    </a>
+                    Sources and documents referenced in this report are linked in the text. Corrections are
+                    handled by the editorial desk
+                    {SITE.editorialEmail.length > 0 ? (
+                      <>
+                        {" "}— email{" "}
+                        <a href={`mailto:${SITE.editorialEmail}`} className="text-navy underline decoration-orange underline-offset-2">
+                          {SITE.editorialEmail}
+                        </a>
+                      </>
+                    ) : null}
                     . Publication affiliation and funding relationships are disclosed above where they exist.
                   </p>
                 </div>
@@ -325,7 +330,7 @@ export default async function ArticlePage({ params }: PageProps) {
                 <div className="border border-rule bg-cream p-4">
                   <p className="kicker">The civic record</p>
                   <p className="mt-2 text-[13px] leading-6 text-ink-muted">
-                    Poll figures referenced by the newsroom are dated snapshots from the [PERSON_NAME] civic
+                    Poll figures referenced by the newsroom are dated snapshots from the Sauti Mtaani civic
                     platform, not live results. Read the methodology before citing a ranking.
                   </p>
                   <a

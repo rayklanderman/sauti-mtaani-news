@@ -1,173 +1,106 @@
-# Migration readiness — [PERSON_NAME] News
+# Migration readiness and applied result
 
-**Target:** shared [PERSON_NAME] project `tdslxshxvcmxsbgnrjkk` ([PERSON_NAME] [ADDRESS])
-**Scope:** news-only, additive.
-**Status:** remediation complete; production migration **not applied**; awaiting explicit approval.
+**Project:** `tdslxshxvcmxsbgnrjkk` — `https://tdslxshxvcmxsbgnrjkk.supabase.co`
+**Applied:** 2026-12-14, migrations `0001`–`0005`, via Supabase MCP, in order.
+**Not applied:** `0006_tighten_default_grants.sql` (see below, awaiting approval).
 
----
+## Preflight (read-only, before any write)
 
-## 1. Security remediation
+| Check | Result |
+| --- | --- |
+| Project URL | `https://tdslxshxvcmxsbgnrjkk.supabase.co` — matches |
+| Existing news tables / policies / functions | 0 / 0 / 0 |
+| Existing news buckets / storage policies | 0 / 0 |
+| Baseline public tables | 23 |
+| Baseline public policies | 9 |
+| Baseline public functions | 8 |
+| Baseline enums | 0 |
+| `storage.objects` policies | 0 (nothing to bypass the news buckets) |
+| `wal_level` / `archive_mode` | `logical` / `on` |
+| Public schema ACL | captured; unchanged after migration |
+| Civic relation ACLs | captured for all 23 tables + 3 views; unchanged after migration |
 
-| ID | Finding | Fix |
-|---|---|---|
-| P0 | Anonymous execution of scheduled publishing | `news_publish_due()` removed entirely. Publishing now runs only in `lib/publishing.ts` behind `CRON_SECRET` + the service role. It promotes media, writes audit and revalidates caches. |
-| P0 | Staff could write to the public bucket | Public bucket has **no authenticated INSERT/UPDATE/DELETE policy**. Only the service role (RLS bypass) can place promoted derivatives. Private bucket writes are owner-or-editor. |
-| P0 | Contributors could flip media publication fields | `news_guard_media_write` trigger forces `is_public=false`, `published_at=null`, `uploaded_by=auth.uid()` for contributors, blocks publication-field changes, and blocks mutation of storage identity for all authenticated users. |
-| P0 | Originals could receive public cache headers | Single `mediaCacheControl(isPublic, isOriginal)` decision point; originals and drafts always `private, no-store`. Covered by unit tests. |
-| P1 | Contributors could read other contributors' unpublished work | Article, article-tag, media, revision and ticker read policies now scope contributors to their own rows; editors/admins retain full access. |
-| P1 | View RPC callable by anon/authenticated | `news_record_view(uuid)` has no anonymous grant, validates publication, derives the UTC day server-side, and is executable only by `service_role`. |
-| P1 | In-memory rate limiting only | Added `news_rate_limits` + `news_consume_rate_limit()` (service-role only). The view API uses it per hashed IP. |
-| P1 | Filesystem fallback in production | `resolveDataSource()` now throws in production when [PERSON_NAME] config is absent. Filesystem requires an explicit dev/test setting (or a deliberate preview opt-in). |
-| P1 | Rollback ordering | Storage policies are dropped first, tables in child→parent order, then functions, then types, then buckets. No CASCADE, no wildcards, no civic objects. |
+Private storage INSERT requires `bucket_id = 'news-media-private'` **and**
+`news_is_staff()`; there is no authenticated INSERT policy on the public bucket,
+so contributors cannot write to it. A deactivated `news_editor_roles` row fails
+`news_is_staff()`, and the storage-owner fallback in
+`news_can_read_private_object()` is now gated on that same active role.
 
-## 2. Exact object set
-
-| Metric | Count |
-|---|---|
-| `news_*` tables | **14** (12 editorial tables + `news_article_daily_views` + `news_rate_limits`) |
-| Table RLS policies | 37 |
-| Storage policies (news-owned) | 5 |
-| Functions | 10 (`news_current_role`, `news_is_staff`, `news_can_edit_all`, `news_is_admin`, `news_set_updated_at`, `news_guard_media_write`, `news_consume_rate_limit`, `news_record_view`) |
-| Enum types | 3 |
-| Storage buckets | 2 (`news-media-private`, `news-media-public`) |
-
-The earlier "12 tables" figure counted only the editorial tables and omitted the two aggregate/support tables.
-
-## 3. Isolated validation
-
-**Environment:** disposable `postgres:16-alpine` container (`smn-test-db`), destroyed after the run. Bootstrap recreates the [PERSON_NAME] surface the schema depends on: `anon`/`authenticated`/`service_role`, `auth.uid()` from JWT claims, `auth.users`, `storage.buckets`, `storage.objects` with RLS. A `civic_polls` fixture stands in for existing civic objects.
-
-**Command sequence (all exit 0):**
+## Applied checksums (SHA-256)
 
 ```
-bootstrap.sql
-0001_extensions_and_types.sql
-0002_core_tables.sql
-0003_rls_policies.sql
-0004_storage_analytics.sql
-0005_grants.sql
-fixtures.sql
-security-tests.sql
+0001  523981a05e25016b7f7019c3d312402eb264beb1200aae062b375af215c9ec76
+0002  b7c0e0ec9d61e2eb6d10171a383da09739035a82794d028fb63d9328676a9c34
+0003  3726e32e24f216a6726b9bd3d4552117a823d82c08a286217d5013375ad251d0
+0004  38064a201b4e9e1a56c79e4c8cf038eb1155bade3fe62f7ad2053fd4d895340e
+0005  267ba79d9effa55ccfe0c040570468540a7eadfb93253e7dc8ee250d3c360532
 ```
 
-**24/24 authorization assertions passed**, including:
+`0002` changed after review (EXECUTE grant for `news_validate_media_identity`);
+`0003` changed (owner fallback gated on active staff role); `0005` changed
+(header text only). All three changes were validated in the isolated suite
+before the production apply.
 
-```
-PASS: anonymous sees only the published article
-PASS: anonymous sees no unpublished media
-PASS: ordinary civic user has no newsroom role
-PASS: ordinary civic user reads only published articles
-PASS: contributor sees own draft plus published
-PASS: contributor cannot see another contributor draft
-PASS: contributor cannot see tags of another draft
-PASS: contributor cannot see revisions of another draft
-PASS: contributor cannot publish an article
-PASS: contributor cannot schedule an article
-PASS: contributor cannot grant themselves a role
-PASS: contributor cannot upload into the public bucket
-PASS: contributor cannot set media is_public
-PASS: contributor cannot overwrite another contributor media
-PASS: contributor cannot execute view aggregation
-PASS: contributor cannot execute the rate limiter
-PASS: anonymous cannot execute view aggregation
-PASS: anon has no EXECUTE grant on view aggregation
-PASS: authenticated has no EXECUTE grant on view aggregation
-PASS: no anonymous database publishing function exists
-PASS: administrator reads all article states
-PASS: administrator reads all media
-PASS: civic fixture table remains intact
-PASS: civic object still exists after news migrations
-```
+## Post-migration verification
 
-**Rollback validation** (`rollback-news.sql` then `rollback-check.sql`) — exit 0:
+| Object | Expected | Actual |
+| --- | --- | --- |
+| Public tables | 23 + 14 = 37 | 37 |
+| Public policies | 9 + 37 = 46 | 46 |
+| Public functions | 8 + 10 = **18** | 18 |
+| Enums | 3 | 3 |
+| Buckets | 2 | 2 |
+| Storage policies | 5 | 5 |
+| News tables without RLS | 0 | 0 |
+| Civic ACLs | unchanged | unchanged |
+| Public schema ACL | unchanged | unchanged |
+| Civic site | HTTP 200 | 200 |
 
-```
-PASS: civic fixture rows survive rollback
-PASS: news_articles removed
-PASS: daily views removed
-PASS: privileged functions removed
-PASS: news policies removed
-PASS: news buckets removed
-```
+No content was seeded and no users were provisioned.
 
-**Application tests:** `npx vitest run` → 2 files, 7 tests passed (media cache policy + production data-source fail-closed). `npx tsc --noEmit` passes.
+## Outstanding security correction (`0006`, not applied)
 
-## 4. Production baseline (read-only, before migration)
+Supabase's default privileges grant `arwdDxtm` (including **TRUNCATE**,
+REFERENCES, TRIGGER, MAINTAIN) on every new `public` table to `anon`,
+`authenticated` and `service_role`, and `rwU` on new sequences. `0005` only adds
+grants, so the effective ACL on news tables equals the civic baseline, and
+`anon` can `TRUNCATE` a news table. RLS blocks row DML and PostgREST exposes no
+TRUNCATE route, so this is not remotely reachable today, but it is wider than
+the least-privilege intent.
 
-| Object | Current |
-|---|---|
-| public tables | 26 |
-| public RLS policies | 9 |
-| public functions | 8 |
-| storage buckets | 0 |
-| storage policies | 0 |
+`0006_tighten_default_grants.sql` (SHA-256
+`6ef0f461beba5f100d6d96dead062e52557f353a71254268646da1b8a1ca90a8`) revokes
+that overlay on news objects only and re-applies the intended grants. It is
+prepared and **not applied**, because it changes the reviewed grant set.
 
-Expected after migration: tables 40, public policies 46, functions 16, buckets 2, storage policies 5. Any deviation should block cutover.
+## Rollback
 
-## 5. Backup and recovery
+`docs/rollback-news.sql` drops storage policies, then child→parent tables,
+functions, types, objects and buckets (no CASCADE, no wildcards). Verified:
+6/6 assertions, including civic fixture rows surviving. It does not need to
+touch `0006`, which only changes grants on objects the rollback drops.
 
-1. Take a [PERSON_NAME] dashboard backup / PITR marker immediately before applying.
-2. Export `pg_dump --schema-only` for comparison.
-3. Apply `0001`–`0005` in one reviewed window; run the authorization suite against a **read replica or staging project** first where available.
-4. If rollback is required before real content exists, run `docs/rollback-news.sql`.
-5. Once real content exists, dropping tables is destructive: export articles, revisions, media metadata and audit rows first; export both buckets before deleting bucket rows.
+## Validation summary
 
-## 6. Outstanding blockers
+- 37/37 database authorization assertions (see `docs/tests/`).
+- 6/6 rollback assertions.
+- 17/17 unit tests.
+- `tsc --noEmit` clean, `next build` clean.
 
-1. **Approval** of the revised migration set.
-2. **`SUPABASE_SERVICE_ROLE_KEY`** — required only for: audit inserts, newsletter subscriber writes, media promotion into the public bucket, and service-role view aggregation. Reading the public site and editor-authenticated storage access do not need it.
-3. **Administrator email** to insert into `news_editor_roles` after tables exist. No public newsroom registration.
-4. Production auth Site URL allowlist entries for `/auth/callback` and `/auth/reset-password` (to be done in the dashboard, not by SQL).
-5. Media promotion is implemented but unexercised end-to-end until a disposable bucket fixture is available; the bucket policies and trigger behaviour are tested.
+## Backups
 
-## 7. Not done in this pass
+`archive_mode=on`, `wal_level=logical`, last archived `2026-12-14 11:11:50Z`,
+database 14 MB. PITR retention and the dashboard backup schedule cannot be read
+from SQL; confirm in the Supabase dashboard. Practical recovery: dashboard
+backup/PITR marker immediately before a change, plus a nightly logical dump of
+`news_*` tables and an export of both buckets. Never restore the whole shared
+database to roll back news objects.
 
-- Tiptap editor and create/edit/publish UI (next development task).
-- Media library UI and upload endpoint.
-- Second PAP article import.
-- Playwright end-to-end suite.
-- Deployment/Vercel/Cloudflare documentation.
+## Disclosures
 
----
-
-## 8. Final pre-migration corrections (round 2)
-
-### Grant isolation
-`0005_grants.sql` now contains **only named news objects**. Removed:
-`GRANT ALL ON ALL TABLES IN SCHEMA public` and schema-wide sequence grants. The only sequence grant is `news_audit_logs_id_seq` to `service_role`. No schema-wide `GRANT USAGE`, no default privileges, no civic object changes. The isolated suite captures a restricted `civic_secret` table and the public schema ACL before migration and asserts both are byte-identical afterwards.
-
-### Private storage ownership
-`news_can_read_private_object(name)` resolves ownership through `news_media.uploaded_by` first, with `storage.objects.owner` only as a fallback for freshly uploaded, not-yet-registered objects. This handles service-role uploads whose owner is null. Contributors read only their own assets, editors read all, civic users read none. Read, update and delete policies all use the same helper.
-
-### Promotion trust boundary
-`assertPromotable()` validates every promotion: rights must be `owned`/`licensed`/`cc-by`/`public-domain`; `storage_path` must be this asset's `original.*`; keys must be `hero|medium|thumb|og|avif`; paths must equal `<asset-id>/<expected-filename>`; originals cannot be disguised. A database trigger (`news_validate_media_identity`) enforces the same identity rules for every writer, including the service role.
-
-### Publication ordering
-`publishDueArticles()` now promotes every declared image **before** the article status transition. The transition uses `publishIfScheduled()`, a conditional `UPDATE ... WHERE status='scheduled'`, so concurrent workers cannot both publish. A failed promotion leaves the article scheduled and logs `article.publish_failed`; no partial article becomes public. Audit entries are written only by the winning transition. Cache invalidation runs after success. This is explicitly **not atomic** across storage and database; the ordering and conditional transition make it retry-safe, not transactional. Withdrawal clears public URLs, deletes public derivatives and unpublishes the media flags.
-
-### Final validation (round 2)
-- **35/35 database authorization assertions** (24 previous + 11 new).
-- New passes: civic relation ACLs unchanged; public schema ACL unchanged; ordinary user has no `civic_secret` privilege; civic user cannot read private news media; contributor one reads own object; contributor one cannot read contributor two's object; editor reads all; anonymous reads public-bucket object; cross-asset storage path rejected; original disguised as derivative rejected; cross-asset variant update rejected.
-- **6/6 rollback checks** still pass (bucket objects cleared first, then buckets).
-- **13/13 unit tests** (media cache, production fail-closed, promotion policy).
-- `tsc` and `next build` pass.
-
-### Backups (observed, not assumed)
-The shared project reports `wal_level=logical`, `archive_mode=on`, last archived `2026-12-14 11:11:50Z`, database size 14 MB. Continuous archiving is active, but the **plan's PITR retention and dashboard backup schedule cannot be verified through SQL**. Confirm in the [PERSON_NAME] dashboard before applying. Practical recovery: dashboard backup/PITR marker, plus a nightly logical dump of `news_*` tables and an export of both buckets. Never restore the whole shared database to roll back news objects.
-
-### Migration checksums (SHA-256)
-```
-0001 523981a05e25016b7f7019c3d312402eb264beb1200aae062b375af215c9ec76
-0002 75a5a977d0ecfb1af32083d0d906686bc5def5f14f86fad3ee39436daf58ef37
-0003 6a272f29efc816498aa1a48a0ccefd33dcc04ead2c438d127967ecdb4dee26d6
-0004 38064a201b4e9e1a56c79e4c8cf038eb1155bade3fe62f7ad2053fd4d895340e
-0005 0ed4478d05e16c41c4fde0c508d8147108833c89132afc2a1b7380524ca94b6d
-```
-
-### Remaining migration-specific blockers
-1. Explicit approval of this exact set.
-2. `SUPABASE_SERVICE_ROLE_KEY` for promotion, audit, newsletter and view aggregation.
-3. Administrator email to provision after the tables exist.
-4. Real Storage API integration test not run: the suite uses Postgres with Supabase-shaped auth/storage tables, not a full local Supabase stack (PostgREST + Storage). Disclosed, not claimed.
-5. PITR retention must be confirmed in the dashboard.
-
+- The full local Supabase stack (PostgREST + Storage API) was not run. RLS and
+  policies were exercised in a disposable PostgreSQL 16 container that mimics
+  `auth.uid()`, `storage.objects` and service-role null owners.
+- `0006` is pending approval.
+- Production still needs `SUPABASE_SERVICE_ROLE_KEY` in the app environment for
+  audit writes, newsletter storage, media promotion and view aggregation.

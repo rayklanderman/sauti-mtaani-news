@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * View recording is intentionally narrow: one article id, a per-IP limit and
- * (in [PERSON_NAME] mode) a database-backed serverless limiter. Privileged
+ * (in Supabase mode) a database-backed serverless limiter. Privileged
  * aggregation never runs in the browser.
  */
 export async function POST(request: Request) {

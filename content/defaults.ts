@@ -24,7 +24,7 @@ function category(
 }
 
 export const DEFAULT_CATEGORIES: Category[] = [
-  category(1, "latest-news", "Latest News", "The most recent reporting from across [PERSON_NAME].", 10),
+  category(1, "latest-news", "Latest News", "The most recent reporting from across Sauti Mtaani News.", 10),
   category(2, "nairobi", "Nairobi", "County government, wards, services and civic life in the capital.", 20),
   category(3, "national", "National", "Kenyan public affairs beyond the capital.", 30),
   category(4, "governance", "Governance", "Accountability, public leadership, devolution and civic participation.", 40),
@@ -82,7 +82,7 @@ export const DEFAULT_TAGS: Tag[] = [
 export const DEFAULT_SETTINGS: SiteSettings = {
   siteName: "Sauti Mtaani News",
   tagline: "Governance · Development · Community",
-  contactEmail: "[EMAIL]",
+  contactEmail: "",
   civicUrl: "https://www.sautimtaani.site",
   pollUrl:
     "https://www.sautimtaani.site/polls/women-representatives-performance-rankings-2026?scope=national",

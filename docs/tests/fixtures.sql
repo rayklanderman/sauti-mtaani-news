@@ -92,3 +92,11 @@ insert into storage.objects (id, bucket_id, name, owner) values
    '50000000-0000-4000-8000-000000000001/original.jpg', null)
 on conflict (bucket_id, name) do nothing;
 
+
+-- Unregistered object owned directly by the editor: exercises the storage-owner
+-- fallback, which must stop working when the editorial role is deactivated.
+insert into storage.objects (id, bucket_id, name, owner) values
+  ('60000000-0000-4000-8000-000000000004', 'news-media-private',
+   '99999999-0000-4000-8000-000000000001/unregistered.webp',
+   'bbbbbbbb-0000-4000-8000-000000000001')
+on conflict (bucket_id, name) do nothing;

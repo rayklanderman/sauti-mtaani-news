@@ -28,7 +28,7 @@ export default async function ConfirmPage({
       </h1>
       <p className="mt-3 text-[14px] leading-7 text-ink-muted">
         {message?.body ??
-          "Confirm that you want to receive occasional updates from [PERSON_NAME]. This step prevents someone else's address from being subscribed without permission."}
+          "Confirm that you want to receive occasional updates from Sauti Mtaani News. This step prevents someone else's address from being subscribed without permission."}
       </p>
 
       {!message && token && (

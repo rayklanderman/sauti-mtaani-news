@@ -17,8 +17,7 @@
     "test:e2e": "playwright test",
     "seed": "tsx scripts/seed.ts",
     "seed:reset": "tsx scripts/seed.ts --reset",
-    "admin:create": "tsx scripts/create-admin.ts",
-    "media:optimize": "tsx scripts/optimize-media.ts"
+    "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -46,7 +46,7 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', editor::text, true);
   select count(*) into n from storage.objects where bucket_id = 'news-media-private';
-  perform public.test_assert(n = 2, 'editor reads all private news objects');
+  perform public.test_assert(n = 3, 'editor reads all private news objects');
   reset role;
 
   set local role anon;
@@ -104,5 +104,30 @@ begin
       perform public.test_assert(true, 'cross-asset variant update rejected');
   end;
 
+  ------------------------------------------------------------------ legitimate creation
+  begin
+    insert into public.news_media
+      (id, storage_path, mime_type, width, height, bytes, alt_text, rights, uploaded_by)
+    values
+      ('70000000-0000-4000-8000-000000000010',
+       '70000000-0000-4000-8000-000000000010/original.jpg',
+       'image/jpeg', 800, 600, 100, 'Legitimate upload', 'owned', c1);
+    perform public.test_assert(true, 'legitimate contributor media creation succeeds');
+  exception
+    when others then
+      perform public.test_assert(false, 'legitimate contributor media creation succeeds: ' || sqlerrm);
+  end;
+
   reset role;
+
+  ------------------------------------------------------------------ deactivation
+  update public.news_editor_roles set is_active = false where user_id = editor;
+
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', editor::text, true);
+  select count(*) into n from storage.objects where bucket_id = 'news-media-private';
+  perform public.test_assert(n = 0, 'deactivated editor reads no private media through owner fallback');
+  reset role;
+
+  update public.news_editor_roles set is_active = true where user_id = editor;
 end $$;

@@ -23,7 +23,7 @@ export default async function UnsubscribePage({
           ? "Your address has been added to our suppression list. You will not receive further newsletter messages."
           : status === "invalid"
             ? "That unsubscribe link is not recognised. You can also reply to any newsletter email and ask to be removed."
-            : "Confirm that you no longer wish to receive occasional updates from [PERSON_NAME]."}
+            : "Confirm that you no longer wish to receive occasional updates from Sauti Mtaani News."}
       </p>
 
       {!status && token && (
