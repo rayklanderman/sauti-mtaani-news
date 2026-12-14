@@ -8,7 +8,11 @@ export const serverEnv = {
     return clean(process.env.SUPABASE_URL) ?? clean(process.env.NEXT_PUBLIC_SUPABASE_URL);
   },
   get supabaseAnonKey() {
-    return clean(process.env.SUPABASE_ANON_KEY) ?? clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    return (
+      clean(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) ??
+      clean(process.env.SUPABASE_ANON_KEY) ??
+      clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+    );
   },
   get supabaseServiceRoleKey() {
     return clean(process.env.SUPABASE_SERVICE_ROLE_KEY);

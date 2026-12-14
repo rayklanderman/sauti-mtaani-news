@@ -3,42 +3,45 @@
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
--- Dedicated, PRIVATE media bucket. Published images are streamed to readers
--- through /media/<path>; drafts and originals are never world-readable.
+-- Dedicated, private media bucket for drafts, originals and unpublished
+-- derivatives. A separate public bucket receives only approved derivatives.
+-- Published articles are streamed through /media/<path>; drafts and originals
+-- are never world-readable.
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values (
-  'news-media',
-  'news-media',
-  false,
-  26214400,
-  array['image/jpeg', 'image/png', 'image/webp', 'image/avif']
-)
+values
+  ('news-media-private', 'news-media-private', false, 26214400, array['image/jpeg','image/png','image/webp','image/avif']),
+  ('news-media-public', 'news-media-public', true, 26214400, array['image/jpeg','image/png','image/webp','image/avif'])
 on conflict (id) do update
-  set public = false,
+  set public = excluded.public,
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists news_storage_staff_read on storage.objects;
 create policy news_storage_staff_read on storage.objects
   for select to authenticated
-  using (bucket_id = 'news-media' and public.news_is_staff());
+  using (bucket_id = 'news-media-private' and public.news_is_staff());
 
 drop policy if exists news_storage_staff_insert on storage.objects;
 create policy news_storage_staff_insert on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'news-media' and public.news_is_staff());
+  with check (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff());
 
 drop policy if exists news_storage_staff_update on storage.objects;
 create policy news_storage_staff_update on storage.objects
   for update to authenticated
-  using (bucket_id = 'news-media' and public.news_is_staff())
-  with check (bucket_id = 'news-media' and public.news_is_staff());
+  using (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff())
+  with check (bucket_id in ('news-media-private','news-media-public') and public.news_is_staff());
 
 drop policy if exists news_storage_editor_delete on storage.objects;
 create policy news_storage_editor_delete on storage.objects
   for delete to authenticated
-  using (bucket_id = 'news-media' and public.news_can_edit_all());
+  using (bucket_id in ('news-media-private','news-media-public') and public.news_can_edit_all());
+
+drop policy if exists news_storage_public_read on storage.objects;
+create policy news_storage_public_read on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'news-media-public');
 
 -- ---------------------------------------------------------------------------
 -- Privacy-preserving view counting. Raw visitor identifiers are never stored;
