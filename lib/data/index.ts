@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { createClient } from "@supabase/supabase-js";
 
 import { resolveDataSource, serverEnv, supabaseAdminConfigured } from "@/lib/env.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -36,3 +35,4 @@ export function getScriptRepository(): NewsRepository {
 
 export type { NewsRepository } from "./types";
 export { resolveDataSource, serverEnv };
+

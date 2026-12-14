@@ -27,7 +27,7 @@ export default async function LoginPage({
         <Link href="/" className="flex items-center gap-3">
           <LogoMark className="size-11" />
           <div>
-            <p className="font-serif text-2xl font-semibold leading-none">[PERSON_NAME]</p>
+            <p className="font-serif text-2xl font-semibold leading-none">Sauti Mtaani News</p>
             <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.4em] text-orange">News</p>
           </div>
         </Link>
@@ -42,7 +42,7 @@ export default async function LoginPage({
           </p>
         </div>
         <p className="text-[11px] text-white/35">
-          [PERSON_NAME] is published independently of the [PERSON_NAME] civic platform.
+          Sauti Mtaani News is a separate publication from the Sauti Mtaani civic platform.
         </p>
       </div>
 

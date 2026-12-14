@@ -143,6 +143,7 @@ export interface NewsRepository {
   ): Promise<Article>;
   deleteArticle(id: string, actor: Actor): Promise<void>;
   listRevisions(articleId: string): Promise<Revision[]>;
+  listArticleTagIds(articleId: string): Promise<string[]>;
   createRevision(articleId: string, actor: Actor, note: string | null): Promise<void>;
 
   listMedia(query: MediaListQuery): Promise<Paginated<MediaAsset>>;

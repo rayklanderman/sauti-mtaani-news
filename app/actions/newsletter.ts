@@ -53,9 +53,9 @@ export async function subscribeAction(_prev: NewsletterState, formData: FormData
     const confirmUrl = `${siteUrl()}/newsletter/confirm?token=${encodeURIComponent(confirmToken)}`;
     const result = await sendEmail({
       to: parsed.data.email,
-      subject: "Confirm your subscription to [PERSON_NAME]",
+      subject: "Confirm your subscription to Sauti Mtaani News",
       text: [
-        "Thank you for signing up for updates from [PERSON_NAME].",
+        "Thank you for signing up for updates from Sauti Mtaani News.",
         "",
         "Please confirm your subscription by opening this link:",
         confirmUrl,
@@ -67,11 +67,11 @@ export async function subscribeAction(_prev: NewsletterState, formData: FormData
       html: `
         <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#14171c">
           <div style="background:#0a2342;padding:24px;color:#f5f0e8">
-            <p style="margin:0;font-family:Georgia,serif;font-size:22px">[PERSON_NAME]</p>
+            <p style="margin:0;font-family:Georgia,serif;font-size:22px">Sauti Mtaani News</p>
             <p style="margin:6px 0 0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#ea580c">Governance · Development · Community</p>
           </div>
           <div style="padding:24px;border:1px solid #dcd6ca;border-top:0">
-            <p>Thank you for signing up for occasional updates from [PERSON_NAME].</p>
+            <p>Thank you for signing up for occasional updates from Sauti Mtaani News.</p>
             <p>Please confirm your subscription:</p>
             <p><a href="${confirmUrl}" style="display:inline-block;background:#ea580c;color:#fff;padding:12px 18px;text-decoration:none;font-weight:bold">Confirm subscription</a></p>
             <p style="font-size:13px;color:#58616f">If you did not request this, ignore this email and no subscription will be created.</p>

@@ -51,14 +51,14 @@ export default async function ArticlesPage({
             {result.items.map((article) => (
               <tr key={article.id}>
                 <td className="px-4 py-3">
-                  <Link href={`/admin/articles/${article.id}`} className="font-medium text-navy hover:text-orange-ink">{article.headline}</Link>
+                  <Link href={`/admin/articles/${article.id}/edit`} className="font-medium text-navy hover:text-orange-ink">{article.headline}</Link>
                   <p className="text-[11px] text-ink-faint">/news/{article.slug}</p>
                 </td>
                 <td className="px-4 py-3 text-ink-muted">{result.items.length ? article.standfirst?.slice(0, 40) ?? "—" : "—"}</td>
                 <td className="px-4 py-3">{STATUS_LABELS[article.status]}</td>
                 <td className="px-4 py-3 text-ink-muted">{formatDateTime(article.updatedAt)}</td>
                 <td className="px-4 py-3 text-right">
-                  <Link href={`/admin/articles/${article.id}`} className="text-[11px] font-semibold uppercase tracking-[0.1em] text-orange-ink">Edit</Link>
+                  <Link href={`/admin/articles/${article.id}/edit`} className="text-[11px] font-semibold uppercase tracking-[0.1em] text-orange-ink">Edit</Link>
                 </td>
               </tr>
             ))}
@@ -71,3 +71,4 @@ export default async function ArticlesPage({
     </div>
   );
 }
+

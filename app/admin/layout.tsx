@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { getSessionUser } from "@/lib/auth/session";
 
 export const metadata = {
-  title: { default: "Newsroom | [PERSON_NAME]", template: "%s | Newsroom" },
+  title: { default: "Newsroom | Sauti Mtaani News", template: "%s | Newsroom" },
   robots: { index: false, follow: false },
 };
 

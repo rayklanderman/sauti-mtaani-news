@@ -652,6 +652,15 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     return (data ?? []).map(mapRevision);
   }
 
+  async function listArticleTagIds(articleId: string): Promise<string[]> {
+    const { data, error } = await client
+      .from("news_article_tags")
+      .select("tag_id")
+      .eq("article_id", articleId);
+    if (error) fail("article.tags.list", error);
+    return (data ?? []).map((row: Row) => String(row.tag_id));
+  }
+
   async function createRevision(articleId: string, actor: Actor, note: string | null): Promise<void> {
     const article = await getArticleById(articleId);
     if (!article) throw new NotFoundError("That article no longer exists.");
@@ -1305,6 +1314,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     setArticleStatus,
     deleteArticle,
     listRevisions,
+    listArticleTagIds,
     createRevision,
     listMedia,
     getMedia,
@@ -1342,5 +1352,6 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     logAudit,
   };
 }
+
 
 

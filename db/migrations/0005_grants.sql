@@ -1,5 +1,5 @@
 -- =============================================================================
--- [PERSON_NAME] News — 0005: explicit least-privilege grants
+-- Sauti Mtaani News — 0005: explicit least-privilege grants
 --
 -- NO schema-wide grants. NO ALL TABLES statements. NO default privileges.
 -- Only the named news objects below are touched. Existing civic objects,

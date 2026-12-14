@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowUpRight, BarChart3 } from "lucide-react";
 
 import { SITE } from "@/lib/site";
@@ -22,7 +21,7 @@ export function CivicBand({ compact = false }: { compact?: boolean }) {
               Follow the public record behind the reporting
             </h2>
             <p className={compact ? "mt-3 text-sm leading-6 text-ink-muted" : "mt-3 max-w-2xl text-sm leading-6 text-white/70"}>
-              [PERSON_NAME] runs the civic platform where residents can rate county Women Representatives,
+              Sauti Mtaani runs the civic platform where residents can rate county Women Representatives,
               read published results and follow county-level public information. The newsroom and the civic
               platform are separate products sharing public-interest reporting.
             </p>
@@ -63,3 +62,4 @@ export function CivicBand({ compact = false }: { compact?: boolean }) {
     </section>
   );
 }
+

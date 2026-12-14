@@ -48,7 +48,7 @@ export function NewsletterForm({ consentText }: { consentText: string }) {
             placeholder="Your email address"
             aria-invalid={Boolean(state.fieldErrors?.email)}
             aria-describedby={state.fieldErrors?.email ? "newsletter-email-error" : undefined}
-            className="h-11 min-w-0 flex-1 border border-white/25 bg-white/[PERSON_NAME] px-4 text-sm text-white placeholder:text-white/45 focus:border-orange focus:outline-none"
+            className="h-11 min-w-0 flex-1 border border-white/25 bg-white/10 px-4 text-sm text-white placeholder:text-white/45 focus:border-orange focus:outline-none"
           />
           <button type="submit" disabled={pending} className="btn btn-accent h-11 shrink-0">
             {pending ? "Submitting…" : "Subscribe"}

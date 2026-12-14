@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("production data source safety", () => {
-  it("fails closed in production without [PERSON_NAME] configuration", () => {
+  it("fails closed in production without Supabase configuration", () => {
     setEnv({ NODE_ENV: "production" });
     expect(() => resolveDataSource()).toThrow(/not configured/i);
   });
@@ -41,7 +41,7 @@ describe("production data source safety", () => {
     expect(resolveDataSource()).toBe("filesystem");
   });
 
-  it("uses [PERSON_NAME] when a publishable key is present", () => {
+  it("uses Supabase when a publishable key is present", () => {
     setEnv({
       NODE_ENV: "production",
       NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",

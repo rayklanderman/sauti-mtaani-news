@@ -13,6 +13,7 @@ const NAV = [
   { href: "/admin/authors", label: "Authors" },
   { href: "/admin/breaking", label: "Breaking news" },
   { href: "/admin/subscribers", label: "Subscribers" },
+  { href: "/admin/users", label: "Editorial users" },
   { href: "/admin/audit", label: "Audit log" },
   { href: "/admin/settings", label: "Settings" },
 ];
@@ -24,7 +25,7 @@ export function AdminShell({ user, children }: { user: SessionUser; children: Re
         <div className="flex h-14 items-center justify-between px-4 sm:px-6">
           <Link href="/admin" className="flex items-center gap-2.5">
             <LogoMark className="size-8" />
-            <span className="font-serif text-lg font-semibold">[PERSON_NAME]</span>
+            <span className="font-serif text-lg font-semibold">Sauti Mtaani News</span>
             <span className="hidden text-[10px] font-bold uppercase tracking-[0.28em] text-orange sm:inline">
               Newsroom
             </span>

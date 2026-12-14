@@ -8,7 +8,7 @@ import { parsePageParam } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Search",
-  description: "Search published reporting from [PERSON_NAME].",
+  description: "Search published reporting from Sauti Mtaani News.",
   robots: { index: false, follow: true },
   alternates: { canonical: "/search" },
 };

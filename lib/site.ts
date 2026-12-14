@@ -9,7 +9,7 @@ export const SITE = {
   masthead: "SAUTI MTAANI NEWS",
   tagline: "Governance · Development · Community",
   description:
-    "Independent reporting and analysis on governance, development and community life in Kenya, published by Sauti Mtaani News.",
+    "Reporting and analysis on governance, development and community life in Kenya, published by Sauti Mtaani News.",
   locale: "en_KE",
   language: "en-KE",
   timeZone: "Africa/Nairobi",
@@ -19,8 +19,8 @@ export const SITE = {
     city: "Nairobi",
     country: "Kenya",
   },
-  contactEmail: "[EMAIL]",
-  editorialEmail: "[EMAIL]",
+  contactEmail: "",
+  editorialEmail: "",
   civic: {
     name: "Sauti Mtaani",
     url: "https://www.sautimtaani.site",

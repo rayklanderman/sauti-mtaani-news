@@ -22,7 +22,8 @@ const uuidField = z
   .transform((value) => (value ? value : null));
 
 const checkbox = z
-  .union([z.literal("on"), z.literal("true"), z.literal("false"), z.literal(""), z.boolean(), z.undefined()])
+  .union([z.literal("on"), z.literal("true"), z.literal("false"), z.literal(""), z.boolean()])
+  .optional()
   .transform((value) => value === "on" || value === "true" || value === true);
 
 export const richTextSchema = z.object({
@@ -153,7 +154,11 @@ export const breakingFormSchema = z.object({
 export const settingsFormSchema = z.object({
   siteName: z.string().trim().min(2).max(120),
   tagline: z.string().trim().min(2).max(160),
-  contactEmail: z.string().trim().email().max(254),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(254)
+    .refine((value) => value === "" || z.string().email().safeParse(value).success, "Enter a valid email address."),
   civicUrl: z.string().url().max(2048),
   pollUrl: z.string().url().max(2048),
   pollResultsUrl: z.string().url().max(2048),

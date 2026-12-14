@@ -5,7 +5,7 @@ import { SectionHeading } from "@/components/editorial/section-heading";
 import { CivicBand } from "@/components/site/civic-band";
 import { NewsletterSection } from "@/components/site/newsletter-section";
 import { getRepository } from "@/lib/data";
-import type { ArticleView, Category } from "@/lib/types";
+import type { ArticleView, Category, SiteSettings } from "@/lib/types";
 
 const MODULES = [
   { slug: "governance", label: "Governance", description: "Accountability, public leadership, devolution and civic participation." },
@@ -33,6 +33,88 @@ async function loadHome() {
   return { feed, categories, popular, settings };
 }
 
+function MaintenanceBanner({ settings }: { settings?: SiteSettings }) {
+  if (!settings?.maintenanceMessage) return null;
+  return (
+    <div className="border-b border-amber-300 bg-amber-50">
+      <div className="shell py-3 text-[13px] text-amber-900">{settings.maintenanceMessage}</div>
+    </div>
+  );
+}
+
+function CategoryGrid({ categories }: { categories: Category[] }) {
+  if (!categories.length) return null;
+  return (
+    <section className="shell py-8">
+      <SectionHeading title="Browse every section" label="The newsroom" />
+      <div className="mt-4 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+        {categories.map((category) => (
+          <Link
+            key={category.id}
+            href={`/section/${category.slug}`}
+            className="group bg-white p-4 transition-colors hover:bg-cream"
+          >
+            <p className="font-serif text-[17px] font-semibold text-navy group-hover:text-orange-ink">{category.name}</p>
+            {category.description && (
+              <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-ink-muted">{category.description}</p>
+            )}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** No stories published yet, and the feed loaded successfully. */
+function LaunchState({ categories, settings }: { categories: Category[]; settings?: SiteSettings }) {
+  return (
+    <>
+      <MaintenanceBanner settings={settings} />
+      <section className="border-b border-rule bg-cream">
+        <div className="shell py-9 sm:py-11">
+          <p className="kicker">Launch edition</p>
+          <h1 className="mt-2 max-w-2xl font-serif text-[27px] leading-[1.15] font-semibold text-navy sm:text-[33px]">
+            Governance, development and community reporting from Nairobi
+          </h1>
+          <p className="mt-3 max-w-2xl text-[14px] leading-6 text-ink-muted">
+            The first edition is being prepared; no stories have been published yet.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/about" className="btn btn-primary">
+              Editorial standards
+            </Link>
+            <a href="#newsletter" className="btn btn-ghost">
+              Get the first edition
+            </a>
+          </div>
+        </div>
+      </section>
+      <CategoryGrid categories={categories} />
+      <CivicBand />
+      <NewsletterSection />
+    </>
+  );
+}
+
+/** The feed failed to load. Never present this as an empty edition. */
+function FeedUnavailable() {
+  return (
+    <section className="shell py-12">
+      <p className="kicker">Service notice</p>
+      <h1 className="mt-2 max-w-2xl font-serif text-[26px] leading-tight font-semibold text-navy">
+        The newsroom feed is temporarily unavailable
+      </h1>
+      <p className="mt-3 max-w-xl text-[14px] leading-6 text-ink-muted">
+        We could not load published stories. This is a connection problem, not an empty edition. Please try
+        again shortly.
+      </p>
+      <Link href="/latest" className="btn btn-primary mt-5">
+        Try again
+      </Link>
+    </section>
+  );
+}
+
 export default async function HomePage() {
   let data: Awaited<ReturnType<typeof loadHome>> | null = null;
   try {
@@ -41,46 +123,42 @@ export default async function HomePage() {
     console.error("[home] failed to load published stories", error);
   }
 
-  const items = data?.feed.items ?? [];
-  const categories = data?.categories ?? [];
-  const settings = data?.settings;
+  if (!data) return <FeedUnavailable />;
 
-  if (!items.length) {
+  const items = data.feed.items;
+  const categories = data.categories;
+  const settings = data.settings;
+
+  if (!items.length) return <LaunchState categories={categories} settings={settings} />;
+
+  const lead = items.find((item) => item.isFeatured) ?? items[0]!;
+
+  // One or two stories: a balanced full-width layout, no empty rail column.
+  if (items.length <= 2) {
     return (
       <>
-        <section className="border-b border-rule bg-cream">
-          <div className="shell py-16 sm:py-24">
-            <p className="kicker">The first edition</p>
-            <h1 className="mt-3 max-w-3xl font-serif text-[38px] leading-[1.05] font-semibold text-navy sm:text-[58px]">
-              Reporting on governance, development and community life in [ADDRESS]
-            </h1>
-            <p className="mt-5 max-w-2xl text-[15px] leading-7 text-ink-muted">
-              The newsroom is preparing its first published edition. Subscribe below to receive it when it
-              goes live, or read how this publication handles sourcing, corrections and affiliation.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/about" className="btn btn-primary">
-                Editorial standards
-              </Link>
-              <a href="#newsletter" className="btn btn-ghost">
-                Get the first edition
-              </a>
-            </div>
+        <MaintenanceBanner settings={settings} />
+        <section className="shell pt-6 pb-10 sm:pt-8">
+          <div className={items.length === 2 ? "grid gap-8 md:grid-cols-2 md:divide-x md:divide-rule" : ""}>
+            {items.map((item) => (
+              <div key={item.id} className={items.length === 2 ? "md:px-6 md:first:pl-0 md:last:pr-0" : ""}>
+                <ArticleCard article={item} variant="lead" priority={item.id === lead.id} />
+              </div>
+            ))}
           </div>
         </section>
-
+        <CategoryGrid categories={categories} />
         <CivicBand />
         <NewsletterSection />
       </>
     );
   }
 
-  const lead = items.find((item) => item.isFeatured) ?? items[0]!;
   const rest = items.filter((item) => item.id !== lead.id);
   const rail = rest.slice(0, 4);
   const latest = rest.slice(4, 10);
   const editorsPicks = items.filter((item) => item.isEditorsPick && item.id !== lead.id).slice(0, 3);
-  const popularItems = (data?.popular.items ?? []).filter((item) => item.viewCount > 0).slice(0, 5);
+  const popularItems = data.popular.items.filter((item) => item.viewCount > 0).slice(0, 5);
 
   const byCategory = new Map<string, ArticleView[]>();
   for (const item of items) {
@@ -91,6 +169,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <MaintenanceBanner settings={settings} />
       <section className="shell pt-6 pb-10 sm:pt-8">
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-8">
@@ -179,32 +258,8 @@ export default async function HomePage() {
         );
       })}
 
-      <section className="shell pb-12 pt-4">
-        <SectionHeading title="Browse every section" label="The newsroom" />
-        <div className="mt-5 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
-          {(categories as Category[]).map((category) => (
-            <Link
-              key={category.id}
-              href={`/section/${category.slug}`}
-              className="group bg-white p-4 transition-colors hover:bg-cream"
-            >
-              <p className="font-serif text-[18px] font-semibold text-navy group-hover:text-orange-ink">{category.name}</p>
-              {category.description && (
-                <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-ink-muted">{category.description}</p>
-              )}
-            </Link>
-          ))}
-        </div>
-      </section>
-
+      <CategoryGrid categories={categories} />
       <CivicBand />
-
-      {settings?.maintenanceMessage && (
-        <div className="border-b border-amber-300 bg-amber-50">
-          <div className="shell py-3 text-[13px] text-amber-900">{settings.maintenanceMessage}</div>
-        </div>
-      )}
-
       <NewsletterSection />
     </>
   );

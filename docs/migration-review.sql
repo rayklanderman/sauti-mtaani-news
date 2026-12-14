@@ -1,4 +1,9 @@
-/* ============================================================\n   [PERSON_NAME] — FINAL NEWS-ONLY MIGRATION REVIEW\n   Target: shared project tdslxshxvcmxsbgnrjkk\n   Additive only. Apply 0001 -> 0002 -> 0003 -> 0004 -> 0005.\n   ============================================================ */\n
+/* ============================================================
+   Sauti Mtaani News — APPLIED MIGRATION SET (review record)
+   Target: tdslxshxvcmxsbgnrjkk (https://tdslxshxvcmxsbgnrjkk.supabase.co)
+   Applied 2026-12-14 via Supabase MCP, in order 0001 -> 0005.
+   0006 is prepared but NOT applied; see docs/migration-readiness.md.
+   ============================================================ */
 -- =============================================================================
 -- Sauti Mtaani News — 0001: extensions and enumerated types
 -- Dedicated, prefixed identifiers so this schema can coexist safely with the
@@ -228,7 +233,9 @@ end;
 $$;
 
 revoke all on function public.news_guard_media_write() from public;
+revoke all on function public.news_validate_media_identity(uuid, text, jsonb) from public;
 grant execute on function public.news_guard_media_write() to authenticated, service_role;
+grant execute on function public.news_validate_media_identity(uuid, text, jsonb) to authenticated, service_role;
 
 drop trigger if exists news_media_guard on public.news_media;
 create trigger news_media_guard
@@ -526,7 +533,8 @@ grant execute on function public.news_is_admin() to anon, authenticated;
 
 -- Private media access is decided by the application ownership model in
 -- news_media first, with the storage owner as a fallback for objects that were
--- uploaded but not yet registered. Civic users never match either branch.
+-- uploaded but not yet registered. Both branches require an active newsroom
+-- role, so a deactivated account cannot keep reading objects it used to own.
 create or replace function public.news_can_read_private_object(p_name text)
 returns boolean
 language sql
@@ -540,12 +548,15 @@ as $$
     where m.id::text = split_part(p_name, '/', 1)
       and (m.uploaded_by = auth.uid() or public.news_can_edit_all())
   )
-  or exists (
-    select 1
-    from storage.objects o
-    where o.bucket_id = 'news-media-private'
-      and o.name = p_name
-      and o.owner = auth.uid()
+  or (
+    public.news_is_staff()
+    and exists (
+      select 1
+      from storage.objects o
+      where o.bucket_id = 'news-media-private'
+        and o.name = p_name
+        and o.owner = auth.uid()
+    )
   );
 $$;
 
@@ -1026,7 +1037,7 @@ comment on function public.news_record_view(uuid) is
 -- through the authenticated server job, which can also publish approved media,
 -- write an audit entry and invalidate caches in one transaction of work.
 -- =============================================================================
--- [PERSON_NAME] News — 0005: explicit least-privilege grants
+-- Sauti Mtaani News — 0005: explicit least-privilege grants
 --
 -- NO schema-wide grants. NO ALL TABLES statements. NO default privileges.
 -- Only the named news objects below are touched. Existing civic objects,

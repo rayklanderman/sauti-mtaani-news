@@ -380,5 +380,5 @@ function Table({ node }: { node: RichTextNode }) {
 export function ArticleContent({ doc, className }: { doc: RichTextDoc; className?: string }) {
   const content = Array.isArray(doc?.content) ? doc.content : [];
   if (!content.length) return null;
-  return <div className={cn("[PERSON_NAME]", className)}>{content.map((node, index) => renderNode(node, index))}</div>;
+  return <div className={cn("article-body", className)}>{content.map((node, index) => renderNode(node, index))}</div>;
 }

@@ -75,7 +75,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
         )}
       </div>
 
-      {category.slug === "[ADDRESS]" && <CivicBand compact />}
+      {category.slug === "nairobi" && <CivicBand compact />}
     </div>
   );
 }

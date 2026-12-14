@@ -1,0 +1,14 @@
+{
+  "name": "Sauti Mtaani News",
+  "short_name": "Sauti News",
+  "description": "Reporting and analysis on governance, development and community life in Kenya, published by Sauti Mtaani News.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F0E8",
+  "theme_color": "#0A2342",
+  "lang": "en-KE",
+  "icons": [
+    { "src": "/brand/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/brand/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
