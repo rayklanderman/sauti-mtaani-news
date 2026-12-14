@@ -24,8 +24,8 @@ export function SiteHeader({
   });
 
   return (
-    <header className="border-b border-rule">
-      <div className="hidden border-b border-white/10 bg-navy text-white/75 sm:block">
+    <header className="bg-navy text-white">
+      <div className="hidden border-b border-white/10 text-cream/70 sm:block">
         <div className="shell flex h-9 items-center justify-between text-[10px] uppercase tracking-[0.13em]">
           <p>{today}</p>
           <p className="hidden md:block">Governance · Development · Community</p>
@@ -46,24 +46,26 @@ export function SiteHeader({
         </div>
       </div>
 
-      <div className="shell flex items-center justify-between gap-4 py-4 sm:py-5">
+      <div className="shell flex items-center justify-between gap-4 py-2.5">
         <Wordmark />
         <div className="flex items-center gap-2">
           <Link
             href="/search"
-            className="hidden size-10 items-center justify-center border border-rule-strong text-navy hover:border-navy hover:bg-cream sm:inline-flex"
+            className="hidden size-10 items-center justify-center rounded-lg border border-white/25 text-cream hover:bg-white/10 hover:text-white sm:inline-flex"
             aria-label="Search"
           >
             <Search className="size-4" aria-hidden="true" />
           </Link>
-          <Link href="/#newsletter" className="btn btn-accent hidden sm:inline-flex">
-            Newsletter
-          </Link>
+          {process.env.RESEND_API_KEY ? (
+            <Link href="/#newsletter" className="btn btn-accent hidden sm:inline-flex">
+              Newsletter
+            </Link>
+          ) : null}
           <MobileNav categories={categories} />
         </div>
       </div>
 
-      <div className="border-y border-rule bg-white">
+      <div className="border-t border-white/10 bg-navy-900/60">
         <div className="shell">
           <PrimaryNav categories={categories} />
         </div>

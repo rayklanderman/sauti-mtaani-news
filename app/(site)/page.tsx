@@ -47,7 +47,7 @@ function CategoryGrid({ categories }: { categories: Category[] }) {
   return (
     <section className="shell py-8">
       <SectionHeading title="Browse every section" label="The newsroom" />
-      <div className="mt-4 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-3">
         {categories.map((category) => (
           <Link
             key={category.id}
@@ -83,9 +83,11 @@ function LaunchState({ categories, settings }: { categories: Category[]; setting
             <Link href="/about" className="btn btn-primary">
               Editorial standards
             </Link>
-            <a href="#newsletter" className="btn btn-ghost">
-              Get the first edition
-            </a>
+            {process.env.RESEND_API_KEY ? (
+              <a href="#newsletter" className="btn btn-ghost">
+                Get the first edition
+              </a>
+            ) : null}
           </div>
         </div>
       </section>

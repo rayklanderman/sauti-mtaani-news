@@ -41,7 +41,7 @@ export function MobileNav({ categories }: { categories: Category[] }) {
         onClick={() => setOpen(true)}
         aria-expanded={open}
         aria-controls="mobile-navigation"
-        className="inline-flex size-10 items-center justify-center border border-rule-strong text-navy lg:hidden"
+        className="inline-flex size-10 items-center justify-center rounded-lg border border-white/25 text-white hover:bg-white/10 lg:hidden"
       >
         <Menu className="size-5" aria-hidden="true" />
         <span className="sr-only">Open navigation</span>
@@ -107,24 +107,17 @@ export function MobileNav({ categories }: { categories: Category[] }) {
               </ul>
             </nav>
 
-            <div className="mt-6 border-t border-rule pt-5">
-              <a
-                href="https://www.sautimtaani.site"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between bg-navy px-4 py-3 text-sm font-semibold text-white"
-              >
-                Visit the civic platform
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-              </a>
-              <Link
-                href="/#newsletter"
-                onClick={() => setOpen(false)}
-                className="mt-2 flex items-center justify-between border border-rule-strong px-4 py-3 text-sm font-semibold text-navy"
-              >
-                Newsletter
-              </Link>
-            </div>
+              <div className="mt-6 border-t border-rule pt-5">
+                <a
+                  href="https://www.sautimtaani.site"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white"
+                >
+                  Visit the civic platform
+                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                </a>
+              </div>
           </div>
         </div>
       )}

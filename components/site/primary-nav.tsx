@@ -27,7 +27,7 @@ export function PrimaryNav({ categories }: { categories: Category[] }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex h-11 items-center whitespace-nowrap px-3 text-[12px] font-semibold uppercase tracking-[0.07em] transition-colors",
-                  active ? "text-orange-ink" : "text-navy hover:text-orange-ink",
+                  active ? "text-orange" : "text-cream/85 hover:text-white",
                 )}
               >
                 {item.label}

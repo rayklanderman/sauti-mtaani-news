@@ -25,25 +25,23 @@ export const LogoMark = ({ className }: { className?: string }) => (
 );
 
 export const Wordmark = ({ compact = false }: { compact?: boolean }) => (
-  <Link href="/" className="group flex items-center gap-3" aria-label="Sauti Mtaani News — home">
-    <LogoMark className={compact ? "size-9" : "size-10 sm:size-12"} />
+  <Link href="/" className="group flex min-h-11 items-center gap-2.5" aria-label="Sauti Mtaani News — home">
+    <LogoMark className={compact ? "size-9" : "size-9 sm:size-11"} />
     <span className="flex min-w-0 flex-col">
       <span
         className={cn(
-          "font-serif font-bold leading-none tracking-[-0.015em] text-navy group-hover:text-navy-800",
-          compact ? "text-[20px]" : "text-[23px] sm:text-[27px]",
+          "font-sans font-bold uppercase leading-tight tracking-wide text-white",
+          compact ? "text-[15px]" : "text-[17px] sm:text-xl",
         )}
       >
-        Sauti Mtaani
+        <span className="whitespace-nowrap">Sauti Mtaani</span>{" "}
+        <span className="text-orange">News</span>
       </span>
-      <span className="mt-1 flex items-baseline gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.42em] text-orange-ink sm:text-[11px]">News</span>
-        {!compact && (
-          <span className="hidden text-[10px] uppercase tracking-[0.16em] text-ink-muted md:inline">
-            Governance · Development · Community
-          </span>
-        )}
-      </span>
+      {!compact && (
+        <span className="mt-0.5 hidden text-xs italic leading-snug text-cream/80 sm:block">
+          Governance · Development · Community
+        </span>
+      )}
     </span>
   </Link>
 );
