@@ -61,7 +61,7 @@ export default async function PreviewPage({ params }: Props) {
         )}
 
         <div className="mt-8">
-          <ArticleContent doc={article.contentJson} />
+          <ArticleContent doc={article.contentJson} featuredMediaId={article.featuredMediaId} />
         </div>
       </article>
     </div>

@@ -197,9 +197,9 @@ export default async function ArticlePage({ params }: PageProps) {
               {article.editorialDisclosure && (
                 <div className="mt-5 border-l-4 border-orange bg-cream px-4 py-3 text-[12.5px] leading-5 text-ink-muted">
                   <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-ink">
-                    Publication affiliation
+                    {/^sources?\s*:/i.test(article.editorialDisclosure.trim()) ? "Sources" : "Publication affiliation"}
                   </p>
-                  {article.editorialDisclosure}
+                  {article.editorialDisclosure.trim().replace(/^sources?\s*:\s*/i, "")}
                 </div>
               )}
 
@@ -257,7 +257,7 @@ export default async function ArticlePage({ params }: PageProps) {
               )}
 
               <div className="mx-auto mt-8 max-w-[720px]">
-                <ArticleContent doc={article.contentJson} />
+                <ArticleContent doc={article.contentJson} featuredMediaId={article.featuredMediaId} />
 
                 {article.tags.length > 0 && (
                   <div className="mt-10 border-t border-rule pt-5">
@@ -304,7 +304,7 @@ export default async function ArticlePage({ params }: PageProps) {
                         </a>
                       </>
                     ) : null}
-                    . Publication affiliation and funding relationships are disclosed above where they exist.
+                    . Source attribution and any publication affiliation or funding relationship are disclosed above where they exist.
                   </p>
                 </div>
               </div>

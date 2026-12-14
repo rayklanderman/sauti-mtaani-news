@@ -17,7 +17,7 @@ export function PrimaryNav({ categories }: { categories: Category[] }) {
 
   return (
     <nav aria-label="Sections" className="hidden min-w-0 lg:block">
-      <ul className="flex items-stretch gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="flex flex-wrap items-stretch gap-0">
         {items.map((item) => {
           const active = pathname === item.href || (item.href !== "/latest" && pathname.startsWith(item.href));
           return (

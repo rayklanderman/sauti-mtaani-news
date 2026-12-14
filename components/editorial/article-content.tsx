@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ExternalLink, Play } from "lucide-react";
 
+import { visibleBodyNodes } from "@/lib/content/figure-dedup";
 import { isExternalHref, safeHref, extractYouTubeId, extractVimeoId } from "@/lib/content/links";
 import type { RichTextDoc, RichTextNode, StatItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -377,8 +378,23 @@ function Table({ node }: { node: RichTextNode }) {
   return <>{renderTable(node)}</>;
 }
 
-export function ArticleContent({ doc, className }: { doc: RichTextDoc; className?: string }) {
+export function ArticleContent({
+  doc,
+  className,
+  featuredMediaId,
+}: {
+  doc: RichTextDoc;
+  className?: string;
+  featuredMediaId?: string | null;
+}) {
   const content = Array.isArray(doc?.content) ? doc.content : [];
   if (!content.length) return null;
-  return <div className={cn("article-body", className)}>{content.map((node, index) => renderNode(node, index))}</div>;
+
+  // The featured photograph is rendered once above the body (with its caption
+  // and credit); visibleBodyNodes suppresses its duplicate opening figure.
+  const visible = visibleBodyNodes(content, featuredMediaId);
+
+  return (
+    <div className={cn("article-body", className)}>{visible.map((node, index) => renderNode(node, index))}</div>
+  );
 }
