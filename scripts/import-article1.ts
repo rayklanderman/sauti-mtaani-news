@@ -27,7 +27,7 @@ import * as cheerio from "cheerio";
 import { deriveContent } from "@/lib/articles/derive";
 import { processImage } from "@/lib/media/process";
 import { storeProcessedImage } from "@/lib/media/storage";
-import type { RichTextDoc, RichTextNode } from "@/lib/types";
+import type { MediaAsset, RichTextDoc, RichTextNode } from "@/lib/types";
 
 const SEED_DATE = "2026-12-09T06:00:00.000Z";
 const ARTICLE1_ID = "20000000-0000-4000-8000-000000000001";
@@ -114,7 +114,7 @@ interface MediaSpec {
 async function importMedia(
   supabase: SupabaseClient,
   spec: MediaSpec,
-): Promise<{ ok: boolean; storagePath?: string }> {
+): Promise<{ ok: boolean; storagePath?: string; variants?: MediaAsset["variants"] }> {
   const buffer = fs.readFileSync(spec.filePath);
   const processed = await processImage(buffer);
   const stored = await storeProcessedImage(spec.id, processed);
@@ -168,18 +168,34 @@ async function importMedia(
     return { ok: false };
   }
   console.log(`  Media ${spec.ref} -> ${stored.storagePath} (${expected.length} objects verified)`);
-  return { ok: true, storagePath: stored.storagePath };
+  return { ok: true, storagePath: stored.storagePath, variants: stored.variants };
 }
 
-function substituteMedia(doc: RichTextDoc, byRef: Map<string, { id: string; storagePath: string }>): RichTextDoc {
+function substituteMedia(
+  doc: RichTextDoc,
+  byRef: Map<string, { id: string; storagePath: string; variants?: MediaAsset["variants"] }>,
+): RichTextDoc {
   const walk = (node: RichTextNode): RichTextNode => {
     if (node.type === "figure" && node.attrs) {
       const ref = typeof node.attrs.imageRef === "string" ? node.attrs.imageRef : undefined;
       const media = ref ? byRef.get(ref) : undefined;
       if (media) {
+        // Body figures must reference a derivative, never the original:
+        // originals stay private even for published articles.
+        const srcSet = (["thumb", "medium", "hero"] as const)
+          .flatMap((key) => {
+            const variant = media.variants?.[key];
+            return variant ? [`/media/${variant.path} ${variant.width}w`] : [];
+          })
+          .join(", ");
         return {
           ...node,
-          attrs: { ...node.attrs, src: `/media/${media.storagePath}`, mediaId: media.id },
+          attrs: {
+            ...node.attrs,
+            src: media.variants?.hero ? `/media/${media.variants.hero.path}` : `/media/${media.id}/hero.webp`,
+            srcSet,
+            mediaId: media.id,
+          },
         };
       }
     }
@@ -389,7 +405,7 @@ async function recoverPapArticle(supabase: SupabaseClient): Promise<void> {
   }
 
   const failures: string[] = [];
-  const byRef = new Map<string, { id: string; storagePath: string }>();
+  const byRef = new Map<string, { id: string; storagePath: string; variants?: MediaAsset["variants"] }>();
   for (let i = 0; i < images.length; i++) {
     const image = images[i]!;
     const id = `11000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
@@ -403,7 +419,7 @@ async function recoverPapArticle(supabase: SupabaseClient): Promise<void> {
       creditUrl: image.creditUrl,
       sourceUrl: image.sourceUrl,
     });
-    if (result.ok && result.storagePath) byRef.set(image.ref, { id, storagePath: result.storagePath });
+    if (result.ok && result.storagePath) byRef.set(image.ref, { id, storagePath: result.storagePath, variants: result.variants });
     else failures.push(image.ref);
   }
   if (failures.length) {
@@ -512,7 +528,7 @@ async function main() {
 
   /* Media: upload + verify everything; abort finalization on any failure. */
   const failures: string[] = [];
-  const byRef = new Map<string, { id: string; storagePath: string }>();
+  const byRef = new Map<string, { id: string; storagePath: string; variants?: MediaAsset["variants"] }>();
   let mediaIndex = 0;
   for (const image of legacy.images) {
     if (!image.downloaded || !image.file) continue;
@@ -528,7 +544,7 @@ async function main() {
       creditUrl: image.creditUrl,
       sourceUrl: image.sourceUrl,
     });
-    if (result.ok && result.storagePath) byRef.set(image.ref, { id, storagePath: result.storagePath });
+    if (result.ok && result.storagePath) byRef.set(image.ref, { id, storagePath: result.storagePath, variants: result.variants });
     else failures.push(image.ref);
   }
   if (failures.length) {
