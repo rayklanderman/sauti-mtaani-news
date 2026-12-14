@@ -1,0 +1,7 @@
+[
+  { "file": "components/site/mobile-nav.tsx", "line": 53, "text": "          aria-modal=\"true\"" },
+  { "file": "components/site/mobile-nav.tsx", "line": 54, "text": "          aria-labelledby={titleId}" },
+  { "file": "components/site/mobile-nav.tsx", "line": 70, "text": "              <span className=\"sr-only\">Close navigation</span>" },
+  { "file": "components/site/breaking-ticker.tsx", "line": 22, "text": "          <i className=\"inline-block size-2 bg-orange\" aria-hidden=\"true\" />" },
+  { "file": "components/site/breaking-ticker.tsx", "line": 28, "text": "            <b aria-hidden=\"true\" className=\"text-orange\">" }
+]
