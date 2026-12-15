@@ -1,7 +1,7 @@
 # Sauti Mtaani News
 
 Editorial news platform for governance, development and community reporting in Kenya.
-Published at `https://news.sautimtaani.site`. It shares a Supabase project with the
+Published at [https://news.sautimtaani.site/](https://news.sautimtaani.site/). It shares a Supabase project with the
 Sauti Mtaani civic platform but uses its own `news_*` tables, roles, buckets and
 policies; it never reads or writes civic data.
 
