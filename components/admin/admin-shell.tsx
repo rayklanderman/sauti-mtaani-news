@@ -6,6 +6,7 @@ import type { SessionUser } from "@/lib/types";
 
 const NAV = [
   { href: "/admin", label: "Dashboard" },
+  { href: "/publishing", label: "Publishing Studio" },
   { href: "/admin/articles", label: "Articles" },
   { href: "/admin/media", label: "Media library" },
   { href: "/admin/categories", label: "Categories" },

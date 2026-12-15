@@ -41,7 +41,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const canonical = article.seo.canonicalUrl ?? absoluteUrl(`/news/${article.slug}`);
   const image = mediaUrl(article.ogMedia ?? article.featuredMedia, "og");
-  const imageUrl = image ? absoluteUrl(image) : absoluteUrl("/brand/og-default.jpg");
+  // Branded per-article card (app/og/[slug]) when there is no cleared photo;
+  // versioned by update time so corrected headlines refresh social caches.
+  const imageUrl = image
+    ? absoluteUrl(image)
+    : absoluteUrl(`/og/${article.slug}?v=${encodeURIComponent(article.updatedAt)}`);
   const description =
     article.seo.description ?? article.standfirst ?? SITE.description;
 
@@ -77,6 +81,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description,
       images: [imageUrl],
     },
+    other: {
+      "twitter:image:alt": article.ogMedia?.altText ?? article.featuredMedia?.altText ?? article.headline,
+    },
   };
 }
 
@@ -106,7 +113,7 @@ export default async function ArticlePage({ params }: PageProps) {
     image: [
       mediaUrl(article.ogMedia ?? article.featuredMedia, "og")
         ? absoluteUrl(mediaUrl(article.ogMedia ?? article.featuredMedia, "og") as string)
-        : absoluteUrl("/brand/og-default.jpg"),
+        : absoluteUrl(`/og/${article.slug}`),
     ],
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
@@ -140,7 +147,22 @@ export default async function ArticlePage({ params }: PageProps) {
       <script
         type="application/ld+json"
         nonce={nonce ?? undefined}
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <script
+        type="application/ld+json"
+        nonce={nonce ?? undefined}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+              { "@type": "ListItem", position: 2, name: article.category.name, item: absoluteUrl(`/section/${article.category.slug}`) },
+              { "@type": "ListItem", position: 3, name: article.headline, item: canonical },
+            ],
+          }).replace(/</g, "\\u003c"),
+        }}
       />
       <ViewTracker articleId={article.id} slug={article.slug} />
 

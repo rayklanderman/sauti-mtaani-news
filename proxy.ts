@@ -44,7 +44,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("x-pathname", request.nextUrl.pathname);
 
   const path = request.nextUrl.pathname;
-  if (path.startsWith(ADMIN) && path !== `${ADMIN}/login` && path !== `${ADMIN}/forgot-password`) {
+  const guarded = (path.startsWith(ADMIN) && path !== `${ADMIN}/login` && path !== `${ADMIN}/forgot-password`) || path.startsWith("/publishing");
+  if (guarded) {
     const hasLocal = request.cookies.has("smn_session");
     const hasSupabase = request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
     if (!hasLocal && !hasSupabase) {
