@@ -20,7 +20,11 @@ export function NewsImage({
   priority?: boolean;
 }) {
   if (!src) {
-    return <div className={cn("aspect-[16/9] w-full bg-cream-dark", className)} aria-hidden="true" />;
+    return (
+      <div className={cn("flex aspect-[16/9] w-full items-center justify-center bg-cream-dark", className)} aria-hidden="true">
+        <span className="font-serif text-[20px] font-semibold tracking-wide text-orange">SM</span>
+      </div>
+    );
   }
 
   return (

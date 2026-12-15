@@ -35,6 +35,9 @@ export default async function SectionPage({ params, searchParams }: Props) {
   if (!category) notFound();
 
   const result = await repo.listPublishedArticles({ categorySlug: slug, page, perPage: PER_PAGE });
+  const ordered = [...result.items].sort(
+    (a, b) => (b.isEditorsPick ? 2 : b.isFeatured ? 1 : 0) - (a.isEditorsPick ? 2 : a.isFeatured ? 1 : 0),
+  );
 
   return (
     <div className="pb-4">
@@ -55,7 +58,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
         {result.items.length ? (
           <>
             <div className="mt-6 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {result.items.map((article) => (
+              {ordered.map((article) => (
                 <ArticleCard key={article.id} article={article} variant="standard" />
               ))}
             </div>

@@ -133,7 +133,7 @@ export default async function HomePage() {
 
   if (!items.length) return <LaunchState categories={categories} settings={settings} />;
 
-  const lead = items.find((item) => item.isFeatured) ?? items[0]!;
+  const lead = items.find((item) => item.isEditorsPick) ?? items.find((item) => item.isFeatured) ?? items[0]!;
 
   // One or two stories: a balanced full-width layout, no empty rail column.
   if (items.length <= 2) {
@@ -157,13 +157,16 @@ export default async function HomePage() {
   }
 
   const rest = items.filter((item) => item.id !== lead.id);
-  const rail = rest.slice(0, 4);
-  const latest = rest.slice(4, 10);
+  // The lead also heads the Latest rail, so it stays first under Latest News.
+  const rail = [lead, ...rest.slice(0, 3)];
+  const latest = rest.slice(3, 9);
   const editorsPicks = items.filter((item) => item.isEditorsPick && item.id !== lead.id).slice(0, 3);
   const popularItems = data.popular.items.filter((item) => item.viewCount > 0).slice(0, 5);
 
+  const priority = (item: ArticleView) => (item.isEditorsPick ? 2 : item.isFeatured ? 1 : 0);
+  const prioritised = [...items].sort((a, b) => priority(b) - priority(a));
   const byCategory = new Map<string, ArticleView[]>();
-  for (const item of items) {
+  for (const item of prioritised) {
     const list = byCategory.get(item.category.slug) ?? [];
     if (list.length < 4) list.push(item);
     byCategory.set(item.category.slug, list);

@@ -9,7 +9,6 @@ import { ArticleContent } from "@/components/editorial/article-content";
 import { NewsImage } from "@/components/editorial/news-image";
 import ShareBar from "@/components/editorial/share-bar";
 import ViewTracker from "@/components/editorial/view-tracker";
-import { CivicBand } from "@/components/site/civic-band";
 import { NewsletterSection } from "@/components/site/newsletter-section";
 import { SectionHeading } from "@/components/editorial/section-heading";
 import { getRepository } from "@/lib/data";
@@ -93,12 +92,16 @@ export default async function ArticlePage({ params }: PageProps) {
   const article = await loadArticle(slug);
   if (!article) notFound();
 
-  const [related, latest, settings, nonce] = await Promise.all([
-    repo.listRelatedArticles(article, 3),
+  const [relatedAll, latest, settings, nonce] = await Promise.all([
+    repo.listRelatedArticles(article, 6),
     repo.listPublishedArticles({ categorySlug: article.category.slug, perPage: 5, excludeId: article.id }),
     repo.getSettings(),
     headers().then((list) => list.get("x-nonce")),
   ]);
+
+  // Related reporting must not repeat the sidebar's "More from…" stories.
+  const sidebarIds = new Set(latest.items.map((item) => item.id));
+  const related = relatedAll.filter((item) => !sidebarIds.has(item.id)).slice(0, 3);
 
   const canonical = article.seo.canonicalUrl ?? absoluteUrl(`/news/${article.slug}`);
   const image = mediaSrcSet(article.featuredMedia);
@@ -332,8 +335,7 @@ export default async function ArticlePage({ params }: PageProps) {
               </div>
             </div>
 
-            <aside className="lg:col-span-4">
-              <div className="sticky top-4 space-y-8">
+            <aside className="space-y-8 lg:col-span-4 lg:self-start lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pb-2 lg:pr-2">
                 <div>
                   <SectionHeading title={`More from ${article.category.name}`} href={`/section/${article.category.slug}`} />
                   <div className="mt-4 space-y-4">
@@ -373,7 +375,6 @@ export default async function ArticlePage({ params }: PageProps) {
                     How the rankings work
                   </a>
                 </div>
-              </div>
             </aside>
           </div>
         </div>
@@ -390,7 +391,6 @@ export default async function ArticlePage({ params }: PageProps) {
         )}
       </article>
 
-      <CivicBand compact />
       <NewsletterSection />
     </>
   );
