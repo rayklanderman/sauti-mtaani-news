@@ -43,6 +43,8 @@ test.describe("publishing studio", () => {
     }
     await page.goto("/publishing/research");
     await expect(page.getByLabel("Research instruction")).toBeVisible();
+    await page.getByRole("button", { name: /Check today's Pan-African/ }).click();
+    await expect(page.getByLabel("Research instruction")).toHaveValue(/Check today's Pan-African/);
     const settings = await page.goto("/publishing/settings");
     expect(settings?.status()).toBe(200);
     await expect(page.locator("body")).toContainText("AI research enabled");

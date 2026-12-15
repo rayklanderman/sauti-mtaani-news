@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ExampleChips } from "@/components/publishing/example-chips";
 import { aiConfigStatus } from "@/lib/ai/config";
 import { getSession, listSessions } from "@/lib/ai/store";
 import { formatDateTime } from "@/lib/utils";
@@ -85,13 +86,7 @@ export async function ResearchWorkspace({ sessionId, error }: { sessionId?: stri
             Start research
           </button>
         </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {EXAMPLES.map((example) => (
-            <li key={example} className="border border-rule bg-cream px-2 py-1 text-[11px] text-ink-muted">
-              {example.length > 90 ? `${example.slice(0, 90)}…` : example}
-            </li>
-          ))}
-        </ul>
+        <ExampleChips examples={EXAMPLES} />
       </form>
 
       {history.length > 0 && (
