@@ -47,6 +47,7 @@ test.describe("publishing studio", () => {
     await expect(page.getByLabel("Research instruction")).toHaveValue(/Check today's Pan-African/);
     const settings = await page.goto("/publishing/settings");
     expect(settings?.status()).toBe(200);
+    expect(settings?.headers()["content-security-policy"] ?? "").toMatch(/img-src 'self' data: blob: https:;/);
     await expect(page.locator("body")).toContainText("AI research enabled");
   });
 

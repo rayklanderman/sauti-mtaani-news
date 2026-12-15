@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const ADMIN = "/admin";
 
-function csp(nonce: string): string {
+function csp(nonce: string, allowExternalImages = false): string {
   const dev = process.env.NODE_ENV !== "production";
   const connect = ["'self'"];
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
@@ -21,7 +21,9 @@ function csp(nonce: string): string {
     "form-action 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.supabase.co",
+    // Staff-only Publishing Studio pages preview external research photo
+    // candidates before rights are cleared; the public site stays strict.
+    allowExternalImages ? "img-src 'self' data: blob: https:" : "img-src 'self' data: blob: https://*.supabase.co",
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
     "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
@@ -33,7 +35,7 @@ function csp(nonce: string): string {
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = csp(nonce);
+  const policy = csp(nonce, request.nextUrl.pathname.startsWith("/publishing"));
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("x-pathname", request.nextUrl.pathname);
