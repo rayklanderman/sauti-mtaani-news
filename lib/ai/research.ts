@@ -4,7 +4,7 @@ import { requireAiReady } from "./config";
 import { classifyCoverage, headlineSimilarity, isVerificationState, normalizeUrl } from "./editorial";
 import { firecrawlImages, firecrawlSearch, groqJson, type SearchHit } from "./providers";
 import {
-  activeJobCount, createSession, recordUsage, todayTokens, updateSession,
+  activeJobCount, createSession, expireStaleSessions, recordUsage, todayTokens, updateSession,
   type ProposedStory, type ResearchReport, type ResearchSession,
 } from "./store";
 
@@ -38,13 +38,16 @@ function queriesFor(instruction: string, maxSearches: number): string[] {
 export async function runResearch(actor: Actor, instruction: string, days: number, depth: string): Promise<ResearchSession> {
   const config = requireAiReady();
   if ((await todayTokens()) >= config.dailyTokenLimit) throw new Error("Daily AI token limit reached. Research is paused until tomorrow.");
+  await expireStaleSessions().catch(() => undefined);
   if ((await activeJobCount()) >= config.maxConcurrentJobs) throw new Error("Another research job is already running. Try again shortly.");
   const session = await createSession(actor, instruction, { days, depth });
+  const startedAt = Date.now();
   const usage = { searches: 0, sources: 0, images: 0, tokens: 0 };
   try {
     await updateSession(session.id, { status: "searching" });
     const hitsByUrl = new Map<string, SearchHit>();
     for (const query of queriesFor(instruction, config.maxSearchesPerJob)) {
+      if (hitsByUrl.size > 0 && Date.now() - startedAt > 75_000) break;
       usage.searches += 1;
       const hits = await firecrawlSearch(query, config.maxSourcesPerJob, days).catch(() => []);
       for (const hit of hits) hitsByUrl.set(normalizeUrl(hit.url), hit);
@@ -113,7 +116,7 @@ export async function runResearch(actor: Actor, instruction: string, days: numbe
     }
 
     await updateSession(session.id, { status: "discovering-photographs", usage });
-    if (config.maxImagesPerJob > 0) {
+    if (config.maxImagesPerJob > 0 && Date.now() - startedAt <= 100_000) {
       for (const story of stories.slice(0, 3)) {
         usage.images += 1;
         const webImages = await firecrawlImages(story.headline, config.maxImagesPerJob).catch(() => []);

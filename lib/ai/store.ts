@@ -201,7 +201,29 @@ export async function todayTokens(): Promise<number> {
   return (data ?? []).reduce((sum: number, row: { tokens: number }) => sum + (row.tokens ?? 0), 0);
 }
 
-export async function activeJobCount(): Promise<number> {
+const ACTIVE_BLOCKING_STATUSES: ResearchStatus[] = [
+  "queued", "searching", "retrieving-sources", "verifying-claims",
+  "checking-coverage", "discovering-photographs", "preparing-report",
+  "preparing-article", "publishing",
+];
+
+// A serverless function can be killed mid-job (timeout), leaving the session
+// stuck in an active status forever. Treat anything not updated for 5 minutes
+// as abandoned so it stops blocking new research.
+const STALE_JOB_MS = 5 * 60_000;
+
+export async function expireStaleSessions(): Promise<void> {
+  const cutoff = Date.now() - STALE_JOB_MS;
   const sessions = await listSessions(20).catch(() => []);
-  return sessions.filter((s) => !["awaiting-selection", "awaiting-approval", "published", "failed", "cancelled"].includes(s.status)).length;
+  await Promise.all(
+    sessions
+      .filter((s) => ACTIVE_BLOCKING_STATUSES.includes(s.status) && Date.parse(s.updatedAt) < cutoff)
+      .map((s) => updateSession(s.id, { status: "failed", error: "Research timed out before it finished. Please try again." }).catch(() => undefined)),
+  );
+}
+
+export async function activeJobCount(): Promise<number> {
+  const cutoff = Date.now() - STALE_JOB_MS;
+  const sessions = await listSessions(20).catch(() => []);
+  return sessions.filter((s) => ACTIVE_BLOCKING_STATUSES.includes(s.status) && Date.parse(s.updatedAt) >= cutoff).length;
 }

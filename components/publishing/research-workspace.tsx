@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ExampleChips } from "@/components/publishing/example-chips";
+import { ResearchSubmitButton } from "@/components/publishing/submit-button";
 import { aiConfigStatus } from "@/lib/ai/config";
 import { getSession, listSessions } from "@/lib/ai/store";
 import { formatDateTime } from "@/lib/utils";
@@ -82,9 +83,7 @@ export async function ResearchWorkspace({ sessionId, error }: { sessionId?: stri
               <option value="deep">Deep</option>
             </select>
           </label>
-          <button type="submit" className="btn btn-primary ml-auto">
-            Start research
-          </button>
+          <ResearchSubmitButton />
         </div>
         <ExampleChips examples={EXAMPLES} />
       </form>

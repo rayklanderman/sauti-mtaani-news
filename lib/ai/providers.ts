@@ -16,19 +16,28 @@ export interface ImageHit {
   height: number | null;
 }
 
-const TIMEOUT_MS = 45_000;
+const TIMEOUT_MS = 30_000;
 
 async function fetchJson(url: string, init: RequestInit, label: string): Promise<Record<string, unknown>> {
-  let response: Response;
-  try {
-    response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    throw new Error(`${label} request failed (network or timeout).`);
-  }
-  if (!response.ok) {
+  // Retry transient provider errors (Groq/Firecrawl return 429 under load);
+  // timeouts are not retried so one slow call cannot eat the whole budget.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      throw new Error(`${label} request failed (network or timeout).`);
+    }
+    if (response.ok) {
+      return (await response.json()) as Record<string, unknown>;
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000 * (attempt + 1)));
+      continue;
+    }
     throw new Error(`${label} failed with HTTP ${response.status}.`);
   }
-  return (await response.json()) as Record<string, unknown>;
+  throw new Error(`${label} failed.`);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
