@@ -1,6 +1,8 @@
 import { revalidatePath } from "next/cache";
 
-import { getScriptRepository } from "@/lib/data";
+import { getRepository, getScriptRepository } from "@/lib/data";
+import type { Actor } from "@/lib/data/types";
+import { absoluteUrl } from "@/lib/site";
 import type { Article, ArticleView } from "@/lib/types";
 import { promoteMediaFiles, removePublicDerivatives } from "@/lib/media/storage";
 
@@ -124,4 +126,123 @@ export async function publishDueArticles(): Promise<number> {
   }
 
   return published;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shared editorial publishing service (manual CMS + Publishing Studio)       */
+/* -------------------------------------------------------------------------- */
+
+export interface PublishValidation {
+  blocking: string[];
+  warnings: string[];
+}
+
+export async function validateForPublication(article: Article): Promise<PublishValidation> {
+  const blocking: string[] = [];
+  const warnings: string[] = [];
+  const repo = await getRepository();
+
+  if (!article.headline.trim()) blocking.push("The article has no headline.");
+  if (!article.plainText.trim()) blocking.push("The article body is empty.");
+  if (/TODO|LOREM IPSUM|\[insert/i.test(article.plainText)) blocking.push("The article still contains placeholder text.");
+  if (!article.seo.title) warnings.push("No SEO title; the headline will be used.");
+  if (!article.seo.description) warnings.push("No meta description; the standfirst will be used.");
+  if (article.seo.noindex) warnings.push("The article is marked noindex and will be excluded from search.");
+
+  const figureIds = (article.contentJson.content ?? [])
+    .filter((n) => n.type === "figure")
+    .map((n) => String(n.attrs?.mediaId ?? ""));
+  if (article.featuredMediaId && figureIds.includes(article.featuredMediaId)) {
+    blocking.push("The featured photograph also appears in the body. Remove the duplicate figure.");
+  }
+
+  for (const id of collectMediaIds(article)) {
+    const media = await repo.getMedia(id);
+    if (!media) {
+      blocking.push(`Referenced media ${id} no longer exists.`);
+      continue;
+    }
+    if (!["owned", "licensed", "cc-by", "public-domain"].includes(media.rights)) {
+      blocking.push(`"${media.altText}" is not cleared for publication (rights: ${media.rights}). Clear rights in Media first.`);
+    }
+    if (!media.storagePath.startsWith(`${media.id}/`)) blocking.push(`"${media.altText}" has an invalid storage path.`);
+  }
+  return { blocking, warnings };
+}
+
+export interface PublishResult {
+  articleId: string;
+  slug: string;
+  url: string;
+  alreadyPublished: boolean;
+  verified: boolean;
+  warnings: string[];
+}
+
+/**
+ * The single publish path. Promotes cleared media first, then flips status
+ * through the repository (which enforces roles/RLS), revalidates public
+ * surfaces, and verifies the public URL actually serves the article.
+ * Repeating the call for an already-published article is a no-op.
+ */
+export async function publishArticleById(
+  articleId: string,
+  actor: Actor,
+  opts: { expectedApprovalHash?: string | null } = {},
+): Promise<PublishResult> {
+  if (!["admin", "editor"].includes(actor.role)) {
+    throw new Error("Only editors and administrators can publish.");
+  }
+  const repo = await getRepository();
+  const article = await repo.getArticleById(articleId);
+  if (!article) throw new Error("That article no longer exists.");
+
+  const url = absoluteUrl(`/news/${article.slug}`);
+  if (article.status === "published") {
+    return { articleId, slug: article.slug, url, alreadyPublished: true, verified: true, warnings: [] };
+  }
+  if (article.status === "archived") throw new Error("Archived articles cannot be published from here.");
+
+  const validation = await validateForPublication(article);
+  if (validation.blocking.length) throw new Error(validation.blocking.join(" "));
+
+  if (opts.expectedApprovalHash) {
+    const { approvalHash } = await import("@/lib/ai/editorial");
+    const current = approvalHash(article, await repo.listArticleTagIds(article.id));
+    if (current !== opts.expectedApprovalHash) {
+      throw new Error("This article changed after approval. Review the current revision and approve it again.");
+    }
+  }
+
+  await publishMediaAssets(collectMediaIds(article));
+  const published = await repo.setArticleStatus(article.id, "published", actor, {
+    publishedAt: new Date().toISOString(),
+    note: "Published through the shared editorial service",
+  });
+
+  revalidatePath(`/news/${published.slug}`);
+  revalidatePath("/");
+  revalidatePath("/latest");
+  const category = (await repo.listCategories(true)).find((c) => c.id === published.categoryId);
+  if (category) revalidatePath(`/section/${category.slug}`);
+
+  let verified = false;
+  try {
+    const res = await fetch(url, {
+      headers: { "user-agent": "SautiMtaaniPostPublishCheck/1.0" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = res.ok ? await res.text() : "";
+    verified = res.ok && body.includes(published.headline.slice(0, 40));
+  } catch {
+    verified = false;
+  }
+  await repo.logAudit({
+    actorId: actor.id, actorEmail: actor.email, action: "article.publish",
+    entityType: "article", entityId: published.id,
+    summary: verified ? "Published and public URL verified" : "Published; public URL verification pending",
+    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), warnings: validation.warnings },
+  });
+  return { articleId, slug: published.slug, url, alreadyPublished: false, verified, warnings: validation.warnings };
 }

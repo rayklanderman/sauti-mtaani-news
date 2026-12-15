@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireActor } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
 import type { ArticleInput } from "@/lib/data/types";
-import { collectMediaIds, publishMediaAssets, withdrawMediaAssets } from "@/lib/publishing";
+import { collectMediaIds, publishArticleById, withdrawMediaAssets } from "@/lib/publishing";
 import type { RichTextDoc } from "@/lib/types";
 import { articleFormSchema, fieldErrors, richTextSchema } from "@/lib/validation/schemas";
 
@@ -105,11 +105,10 @@ export async function saveArticleAction(
     }
 
     if (intent === "publish") {
-      await publishMediaAssets(collectMediaIds(article));
-      article = await repo.setArticleStatus(article.id, "published", actor, {
-        publishedAt: new Date().toISOString(),
-        note: "Published from the newsroom",
-      });
+      // Same shared service as the Publishing Studio: validates media rights
+      // and duplicates, promotes media, then publishes and verifies the URL.
+      await publishArticleById(article.id, actor);
+      article = (await repo.getArticleById(article.id)) ?? article;
       revalidatePath(`/news/${article.slug}`);
     }
 

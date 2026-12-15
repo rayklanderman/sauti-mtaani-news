@@ -17,9 +17,11 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const user = await getSessionUser();
-  if (user) redirect("/admin");
   const { next } = await searchParams;
+  const user = await getSessionUser();
+  if (user) {
+    redirect(next && !next.startsWith("//") && (next.startsWith("/admin") || next.startsWith("/publishing") || next.startsWith("/preview")) ? next : "/admin");
+  }
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">

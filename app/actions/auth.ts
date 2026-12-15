@@ -19,8 +19,8 @@ export interface LoginState {
 }
 
 function safeNext(value: string | null): string {
-  if (!value) return "/admin";
-  if (!value.startsWith("/admin") && !value.startsWith("/preview")) return "/admin";
+  if (!value || value.startsWith("//")) return "/admin";
+  if (!value.startsWith("/admin") && !value.startsWith("/publishing") && !value.startsWith("/preview")) return "/admin";
   return value;
 }
 
