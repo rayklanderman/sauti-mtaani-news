@@ -7,7 +7,11 @@ import { NewsletterSection } from "@/components/site/newsletter-section";
 import { getRepository } from "@/lib/data";
 import type { ArticleView, Category, SiteSettings } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 const MODULES = [
+  { slug: "nairobi", label: "Nairobi", description: "County government, public services and civic life in the capital." },
+  { slug: "national", label: "National", description: "Kenyan public affairs and national developments." },
   { slug: "governance", label: "Governance", description: "Accountability, public leadership, devolution and civic participation." },
   { slug: "development", label: "Development", description: "Infrastructure, public investment and the projects behind the promises." },
   { slug: "education", label: "Education and bursaries", description: "Schools, scholarships, bursaries and learning outcomes." },
@@ -25,8 +29,8 @@ const MODULES = [
 async function loadHome() {
   const repo = await getRepository();
   const [feed, categories, popular, settings] = await Promise.all([
-    repo.listPublishedArticles({ perPage: 48 }),
-    repo.listCategories(),
+    repo.listPublishedArticles({ order: "newest", perPage: 48 }),
+    repo.listCategories().then((items) => items.filter(({ slug }) => slug !== "latest-news")),
     repo.listPublishedArticles({ order: "views", perPage: 5 }),
     repo.getSettings(),
   ]);
@@ -156,10 +160,8 @@ export default async function HomePage() {
     );
   }
 
-  const rest = items.filter((item) => item.id !== lead.id);
-  // The lead also heads the Latest rail, so it stays first under Latest News.
-  const rail = [lead, ...rest.slice(0, 3)];
-  const latest = rest.slice(3, 9);
+  const rail = items.slice(0, 4);
+  const moreRecent = items.slice(4, 10);
   const editorsPicks = items.filter((item) => item.isEditorsPick && item.id !== lead.id).slice(0, 3);
   const popularItems = data.popular.items.filter((item) => item.viewCount > 0).slice(0, 5);
 
@@ -182,7 +184,7 @@ export default async function HomePage() {
           </div>
 
           <div className="lg:col-span-4">
-            <SectionHeading title="Latest" href="/latest" label="Updated" />
+            <SectionHeading title="Latest news" href="/latest" />
             <div className="mt-4 divide-y divide-rule">
               {rail.map((item) => (
                 <div key={item.id} className="py-4 first:pt-0">
@@ -210,11 +212,11 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {latest.length > 0 && (
+      {moreRecent.length > 0 && (
         <section className="shell pb-10">
-          <SectionHeading title="Latest news" href="/latest" label="The feed" />
+          <SectionHeading title="More recent stories" href="/latest" />
           <div className="mt-5 grid gap-x-8 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-            {latest.map((item) => (
+            {moreRecent.map((item) => (
               <ArticleCard key={item.id} article={item} variant="standard" />
             ))}
           </div>

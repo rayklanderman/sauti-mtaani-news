@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { ArticleCard } from "@/components/editorial/article-card";
 import { SectionHeading } from "@/components/editorial/section-heading";
@@ -30,6 +30,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { page: pageParam } = await searchParams;
   const page = parsePageParam(pageParam);
+  if (slug === "latest-news") permanentRedirect(page > 1 ? `/latest?page=${page}` : "/latest");
   const repo = await getRepository();
   const category = await repo.getCategoryBySlug(slug);
   if (!category) notFound();

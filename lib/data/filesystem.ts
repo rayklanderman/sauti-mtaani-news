@@ -250,7 +250,8 @@ function sortArticles(items: Article[], order: ArticleListQuery["order"] = "newe
     if (order === "views") return b.viewCount - a.viewCount;
     const at = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
     const bt = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
-    return order === "oldest" ? at - bt : bt - at;
+    const chronologicalOrder = at - bt || Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    return (order === "oldest" ? chronologicalOrder : -chronologicalOrder) || a.id.localeCompare(b.id);
   });
 }
 

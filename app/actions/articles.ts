@@ -86,6 +86,12 @@ export async function saveArticleAction(
 
   try {
     const repo = await getRepository();
+    if (!["archive", "delete"].includes(intent)) {
+      const sections = await repo.listCategories();
+      if (!sections.some(({ id, slug }) => id === input.categoryId && slug !== "latest-news")) {
+        return { errors: { categoryId: "Choose an active editorial section." }, message: null };
+      }
+    }
     let article = values.id
       ? await repo.updateArticle(values.id, input, actor)
       : await repo.createArticle(input, "draft", actor);

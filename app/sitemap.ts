@@ -21,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       repo.listAuthors(),
     ]);
 
-    for (const category of categories) {
+    for (const category of categories.filter(({ slug }) => slug !== "latest-news")) {
       entries.push({
         url: absoluteUrl(`/section/${category.slug}`),
         changeFrequency: "daily",

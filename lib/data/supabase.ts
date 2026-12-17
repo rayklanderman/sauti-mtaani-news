@@ -307,7 +307,10 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     builder =
       order === "views"
         ? builder.order("view_count", { ascending: false })
-        : builder.order("published_at", { ascending: order === "oldest" });
+        : builder
+            .order("published_at", { ascending: order === "oldest" })
+            .order("created_at", { ascending: order === "oldest" })
+            .order("id", { ascending: true });
 
     const { data, count, error } = await builder.range(from, from + perPage - 1);
     if (error) fail("articles.public", error);

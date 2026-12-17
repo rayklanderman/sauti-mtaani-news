@@ -192,7 +192,7 @@ export function ArticleForm({
           <Field label="Section" error={state.errors.categoryId}>
             <select name="categoryId" defaultValue={article?.categoryId ?? ""} className="select" required>
               <option value="">Choose a section</option>
-              {categories.map((category) => (
+              {categories.filter(({ isActive, slug }) => isActive && slug !== "latest-news").map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>

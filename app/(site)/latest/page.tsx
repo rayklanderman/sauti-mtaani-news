@@ -6,6 +6,8 @@ import { EmptyState, Pagination } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { parsePageParam } from "@/lib/utils";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Latest news",
   description: "The most recent reporting from Sauti Mtaani News.",

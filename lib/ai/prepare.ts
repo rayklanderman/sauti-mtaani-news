@@ -57,8 +57,9 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
     );
     if (paragraphs.length < 2) throw new Error("The prepared draft was too short to save. Try preparing the story again.");
 
-    const categories = await repo.listCategories();
-    const category = categories.find((c) => c.slug === story.categorySlug) ?? categories[0];
+    const sections = (await repo.listCategories()).filter(({ slug }) => slug !== "latest-news");
+    const category = sections.find(({ slug }) => slug === story.categorySlug)
+      ?? sections.find(({ slug }) => slug === "national") ?? sections[0];
     if (!category) throw new Error("No active category exists yet. Add one in the newsroom first.");
 
     const authors = await repo.listAllAuthors();
