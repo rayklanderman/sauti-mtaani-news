@@ -112,6 +112,9 @@ export function ArticleForm({
   const [standfirst, setStandfirst] = useState(article?.standfirst ?? "");
 
   const canPublish = role === "admin" || role === "editor";
+  const activeSections = categories.filter(({ isActive, slug }) => isActive && slug !== "latest-news");
+  const [primarySectionId, setPrimarySectionId] = useState(article?.categoryId ?? "");
+  const selectedSections = new Set(article?.secondaryCategoryIds ?? []);
   const selectedTags = new Set(tagIds);
   const ogAsset = og ?? featured;
   const previewImage = ogAsset ? mediaUrl(ogAsset, "medium") : null;
@@ -189,16 +192,31 @@ export function ArticleForm({
             />
           </Field>
 
-          <Field label="Section" error={state.errors.categoryId}>
-            <select name="categoryId" defaultValue={article?.categoryId ?? ""} className="select" required>
+          <Field label="Primary section" error={state.errors.categoryId}>
+            <select name="categoryId" value={primarySectionId} onChange={(event) => setPrimarySectionId(event.target.value)} className="select" required>
               <option value="">Choose a section</option>
-              {categories.filter(({ isActive, slug }) => isActive && slug !== "latest-news").map((category) => (
+              {activeSections.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </select>
           </Field>
+
+          <fieldset>
+            <legend className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-muted">Additional sections</legend>
+            <p className="mt-1 text-[11px] text-ink-faint">List this story in other relevant sections.</p>
+            <div className="mt-1 max-h-36 space-y-1 overflow-y-auto border border-rule p-2">
+              {activeSections.map((section) => (
+                <label key={section.id} className={section.id === primarySectionId ? "hidden" : "flex items-center gap-2 text-[12px]"}>
+                  <input type="checkbox" name="secondaryCategoryIds" value={section.id}
+                    defaultChecked={selectedSections.has(section.id)} disabled={section.id === primarySectionId} />
+                  {section.name}
+                </label>
+              ))}
+            </div>
+            {state.errors.secondaryCategoryIds && <p className="mt-1 text-[11px] text-red-700">{state.errors.secondaryCategoryIds}</p>}
+          </fieldset>
 
           <Field label="Byline" error={state.errors.authorId}>
             <select name="authorId" defaultValue={article?.authorId ?? ""} className="select">

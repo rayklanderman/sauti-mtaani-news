@@ -164,6 +164,7 @@ export interface Article {
   standfirst: string | null;
   editorialDisclosure: string | null;
   categoryId: string;
+  secondaryCategoryIds?: string[];
   authorId: string | null;
   status: ArticleStatus;
   featuredMediaId: string | null;
@@ -190,6 +191,7 @@ export interface Article {
 /** An article joined with the presentation data the public site needs. */
 export interface ArticleView extends Article {
   category: Pick<Category, "id" | "slug" | "name">;
+  secondaryCategories?: Pick<Category, "id" | "slug" | "name">[];
   author: Pick<Author, "id" | "slug" | "name" | "title" | "bio"> | null;
   featuredMedia: MediaAsset | null;
   ogMedia: MediaAsset | null;
@@ -242,6 +244,7 @@ export interface Revision {
     contentJson: RichTextDoc;
     seo: ArticleSeo;
     categoryId: string;
+    secondaryCategoryIds?: string[];
     authorId: string | null;
   };
   note: string | null;

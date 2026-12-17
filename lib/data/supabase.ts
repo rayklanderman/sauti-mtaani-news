@@ -113,6 +113,7 @@ function mapArticle(row: Row): Article {
     standfirst: row.standfirst,
     editorialDisclosure: row.editorial_disclosure ?? null,
     categoryId: row.category_id,
+    secondaryCategoryIds: row.secondary_category_ids ?? [],
     authorId: row.author_id,
     status: row.status as ArticleStatus,
     featuredMediaId: row.featured_media_id,
@@ -192,7 +193,7 @@ function escapeLike(value: string): string {
 async function attachViews(client: SupabaseClient, rows: Row[]): Promise<ArticleView[]> {
   if (!rows.length) return [];
 
-  const categoryIds = Array.from(new Set(rows.map((row) => row.category_id).filter(Boolean)));
+  const categoryIds = Array.from(new Set(rows.flatMap((row) => [row.category_id, ...(row.secondary_category_ids ?? [])]).filter(Boolean)));
   const authorIds = Array.from(new Set(rows.map((row) => row.author_id).filter(Boolean)));
   const mediaIds = Array.from(
     new Set(rows.flatMap((row) => [row.featured_media_id, row.og_media_id]).filter(Boolean)),
@@ -243,6 +244,10 @@ async function attachViews(client: SupabaseClient, rows: Row[]): Promise<Article
     return {
       ...article,
       category,
+      secondaryCategories: (article.secondaryCategoryIds ?? []).flatMap((id) => {
+        const extra = categoryMap.get(id);
+        return extra?.isActive ? [extra] : [];
+      }),
       author: row.author_id ? (authorMap.get(row.author_id) ?? null) : null,
       featuredMedia: row.featured_media_id ? (mediaMap.get(row.featured_media_id) ?? null) : null,
       ogMedia: row.og_media_id ? (mediaMap.get(row.og_media_id) ?? null) : null,
@@ -276,7 +281,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         .eq("is_active", true)
         .maybeSingle();
       if (!category) return { items: [], total: 0, page, perPage, totalPages: 1 };
-      builder = builder.eq("category_id", category.id);
+      builder = builder.or(`category_id.eq.${category.id},secondary_category_ids.cs.{${category.id}}`);
     }
 
     if (query.authorSlug) {
@@ -444,7 +449,9 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     let builder = client.from("news_articles").select("*", { count: "exact" });
 
     if (query.status && query.status !== "all") builder = builder.eq("status", query.status);
-    if (query.categoryId) builder = builder.eq("category_id", query.categoryId);
+    if (query.categoryId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(query.categoryId)) {
+      builder = builder.or(`category_id.eq.${query.categoryId},secondary_category_ids.cs.{${query.categoryId}}`);
+    }
     if (query.authorId) builder = builder.eq("author_id", query.authorId);
     if (query.q) {
       const term = escapeLike(query.q.trim());
@@ -488,6 +495,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
       standfirst: input.standfirst,
       editorial_disclosure: input.editorialDisclosure,
       category_id: input.categoryId,
+      secondary_category_ids: [...new Set(input.secondaryCategoryIds ?? existing?.secondaryCategoryIds ?? [])]
+        .filter((id) => id !== input.categoryId),
       author_id: input.authorId,
       status,
       featured_media_id: input.featuredMediaId,
@@ -546,6 +555,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         contentJson: article.contentJson,
         seo: article.seo,
         categoryId: article.categoryId,
+        secondaryCategoryIds: article.secondaryCategoryIds,
         authorId: article.authorId,
       },
       note: existing ? "Article updated" : "Created",
@@ -629,6 +639,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         contentJson: article.contentJson,
         seo: article.seo,
         categoryId: article.categoryId,
+        secondaryCategoryIds: article.secondaryCategoryIds,
         authorId: article.authorId,
       },
       note: opts.note ?? `Status changed to ${status}`,
@@ -682,6 +693,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         contentJson: article.contentJson,
         seo: article.seo,
         categoryId: article.categoryId,
+        secondaryCategoryIds: article.secondaryCategoryIds,
         authorId: article.authorId,
       },
       note,
@@ -857,6 +869,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         contentJson: article.contentJson,
         seo: article.seo,
         categoryId: article.categoryId,
+        secondaryCategoryIds: article.secondaryCategoryIds,
         authorId: article.authorId,
       },
       note,

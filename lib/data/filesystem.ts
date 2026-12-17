@@ -208,6 +208,8 @@ function decorate(store: FsStore, article: Article): ArticleView {
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
     },
+    secondaryCategories: store.categories.filter((item) =>
+      item.isActive && article.secondaryCategoryIds?.includes(item.id)),
     author: findAuthor(store, article.authorId),
     featuredMedia: mediaFor(store, article.featuredMediaId),
     ogMedia: mediaFor(store, article.seo.ogMediaId),
@@ -218,7 +220,7 @@ function decorate(store: FsStore, article: Article): ArticleView {
 function matchesQuery(article: Article, store: FsStore, query: ArticleListQuery): boolean {
   if (query.categorySlug) {
     const category = store.categories.find((item) => item.slug === query.categorySlug && item.isActive);
-    if (!category || article.categoryId !== category.id) return false;
+    if (!category || (article.categoryId !== category.id && !article.secondaryCategoryIds?.includes(category.id))) return false;
   }
   if (query.authorSlug) {
     const author = store.authors.find((item) => item.slug === query.authorSlug);
@@ -264,6 +266,7 @@ function snapshotOf(article: Article): Revision["snapshot"] {
     contentJson: article.contentJson,
     seo: article.seo,
     categoryId: article.categoryId,
+    secondaryCategoryIds: article.secondaryCategoryIds,
     authorId: article.authorId,
   };
 }
@@ -419,7 +422,7 @@ async function listAdminArticles(query: AdminArticleQuery = {}): Promise<Paginat
   const needle = query.q?.toLowerCase();
   const items = store.articles
     .filter((article) => status === "all" || article.status === status)
-    .filter((article) => (query.categoryId ? article.categoryId === query.categoryId : true))
+    .filter((article) => (!query.categoryId || article.categoryId === query.categoryId || article.secondaryCategoryIds?.includes(query.categoryId)))
     .filter((article) => (query.authorId ? article.authorId === query.authorId : true))
     .filter((article) =>
       needle
@@ -442,6 +445,11 @@ function buildArticle(
   existing?: Article,
 ): Article {
   findCategory(store, input.categoryId);
+  const secondaryCategoryIds = [...new Set(input.secondaryCategoryIds ?? existing?.secondaryCategoryIds ?? [])]
+    .filter((id) => id !== input.categoryId);
+  for (const id of secondaryCategoryIds) {
+    if (findCategory(store, id).slug === "latest-news") throw new ValidationError("Choose an editorial section.");
+  }
 
   const clash = store.articles.find((article) => article.slug === input.slug && article.id !== existing?.id);
   if (clash) throw new ConflictError("Another article already uses that URL slug.");
@@ -464,6 +472,7 @@ function buildArticle(
     standfirst: input.standfirst,
     editorialDisclosure: input.editorialDisclosure,
     categoryId: input.categoryId,
+    secondaryCategoryIds,
     authorId: input.authorId,
     status,
     featuredMediaId: input.featuredMediaId,
@@ -786,7 +795,7 @@ async function upsertCategory(input: CategoryInput, id: string | null, actor: Ac
 async function deleteCategory(id: string, actor: Actor): Promise<void> {
   if (!canEditAll(actor)) throw new ForbiddenError("Only editors can manage categories.");
   await mutate((store) => {
-    if (store.articles.some((article) => article.categoryId === id)) {
+    if (store.articles.some((article) => article.categoryId === id || article.secondaryCategoryIds?.includes(id))) {
       throw new ConflictError("Move or archive the articles in this category first.");
     }
     store.categories = store.categories.filter((category) => category.id !== id);

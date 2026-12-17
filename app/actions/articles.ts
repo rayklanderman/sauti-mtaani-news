@@ -66,6 +66,8 @@ export async function saveArticleAction(
     editorialDisclosure: values.editorialDisclosure,
     scheduledFor: values.scheduledFor,
     categoryId: values.categoryId,
+    secondaryCategoryIds: [...new Set(formData.getAll("secondaryCategoryIds").map(String))]
+      .filter((id) => id !== values.categoryId),
     authorId: values.authorId,
     featuredMediaId: values.featuredMediaId,
     ogMediaId: values.ogMediaId,
@@ -86,11 +88,19 @@ export async function saveArticleAction(
 
   try {
     const repo = await getRepository();
+    const sections = await repo.listCategories();
+    const current = values.id ? await repo.getArticleById(values.id) : null;
     if (!["archive", "delete"].includes(intent)) {
-      const sections = await repo.listCategories();
-      if (!sections.some(({ id, slug }) => id === input.categoryId && slug !== "latest-news")) {
-        return { errors: { categoryId: "Choose an active editorial section." }, message: null };
+      const active = new Set(sections.filter(({ slug }) => slug !== "latest-news").map(({ id }) => id));
+      if (!active.has(input.categoryId)) return { errors: { categoryId: "Choose an active editorial section." }, message: null };
+      if (input.secondaryCategoryIds?.some((id) => !active.has(id))) {
+        return { errors: { secondaryCategoryIds: "Choose active editorial sections." }, message: null };
       }
+    }
+    const changedSections = new Set([input.categoryId, ...(input.secondaryCategoryIds ?? []),
+      current?.categoryId, ...(current?.secondaryCategoryIds ?? [])]);
+    function revalidateSections() {
+      for (const section of sections.filter(({ id }) => changedSections.has(id))) revalidatePath("/section/" + section.slug);
     }
     let article = values.id
       ? await repo.updateArticle(values.id, input, actor)
@@ -127,12 +137,16 @@ export async function saveArticleAction(
     if (intent === "delete") {
       await repo.deleteArticle(article.id, actor);
       revalidatePath("/admin/articles");
+      revalidatePath("/");
+      revalidatePath("/latest");
+      revalidateSections();
       redirect("/admin/articles");
     }
 
     revalidatePath("/admin/articles");
     revalidatePath("/");
     revalidatePath("/latest");
+    revalidateSections();
     redirect(`/admin/articles/${article.id}/edit?saved=${encodeURIComponent(intent)}`);
   } catch (error) {
     if (isRedirect(error)) throw error;

@@ -169,9 +169,11 @@ export default async function HomePage() {
   const prioritised = [...items].sort((a, b) => priority(b) - priority(a));
   const byCategory = new Map<string, ArticleView[]>();
   for (const item of prioritised) {
-    const list = byCategory.get(item.category.slug) ?? [];
-    if (list.length < 4) list.push(item);
-    byCategory.set(item.category.slug, list);
+    for (const section of [item.category, ...(item.secondaryCategories ?? [])]) {
+      const list = byCategory.get(section.slug) ?? [];
+      if (list.length < 4) list.push(item);
+      byCategory.set(section.slug, list);
+    }
   }
 
   return (

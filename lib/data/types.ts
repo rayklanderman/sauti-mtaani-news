@@ -53,6 +53,7 @@ export interface ArticleInput {
   editorialDisclosure: string | null;
   scheduledFor?: string | null;
   categoryId: string;
+  secondaryCategoryIds?: string[];
   authorId: string | null;
   featuredMediaId: string | null;
   ogMediaId: string | null;

@@ -223,8 +223,10 @@ export async function publishArticleById(
   revalidatePath(`/news/${published.slug}`);
   revalidatePath("/");
   revalidatePath("/latest");
-  const category = (await repo.listCategories(true)).find((c) => c.id === published.categoryId);
-  if (category) revalidatePath(`/section/${category.slug}`);
+  const sectionIds = new Set([published.categoryId, ...(published.secondaryCategoryIds ?? [])]);
+  for (const section of (await repo.listCategories()).filter(({ id }) => sectionIds.has(id))) {
+    revalidatePath("/section/" + section.slug);
+  }
 
   let verified = false;
   try {

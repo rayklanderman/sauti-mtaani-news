@@ -121,6 +121,7 @@ export function approvalHash(article: Article, tagIds: string[]): string {
     ogMediaId: article.seo.ogMediaId,
     seo: article.seo,
     categoryId: article.categoryId,
+    ...(article.secondaryCategoryIds?.length ? { secondaryCategoryIds: [...article.secondaryCategoryIds].sort() } : {}),
     authorId: article.authorId,
     tagIds: [...tagIds].sort(),
   });

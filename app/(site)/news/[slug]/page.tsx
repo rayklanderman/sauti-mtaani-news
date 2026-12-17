@@ -121,7 +121,7 @@ export default async function ArticlePage({ params }: PageProps) {
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
     mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
-    articleSection: article.category.name,
+    articleSection: [article.category.name, ...(article.secondaryCategories ?? []).map(({ name }) => name)],
     keywords: article.tags.map((tag) => tag.name).join(", "),
     inLanguage: "en-KE",
     isAccessibleForFree: true,
@@ -183,7 +183,11 @@ export default async function ArticlePage({ params }: PageProps) {
 
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
-              <p className="kicker">{article.category.name}</p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {[article.category, ...(article.secondaryCategories ?? [])].map((section) => (
+                  <Link key={section.id} href={"/section/" + section.slug} className="kicker hover:underline">{section.name}</Link>
+                ))}
+              </div>
               <h1 className="mt-2 font-serif text-[34px] leading-[1.06] font-semibold text-navy sm:text-[46px] lg:text-[54px]">
                 {article.headline}
               </h1>
