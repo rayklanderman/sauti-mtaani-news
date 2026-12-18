@@ -15,6 +15,7 @@ test("published photos serve sanitized share images and keep originals private",
   expect(process.env.NEWS_DATA_SOURCE).toBe("filesystem");
   expect(process.env.NEWS_DATA_DIR).toBe(".data/e2e/db");
   expect(process.env.NEWS_MEDIA_DIR).toBe(".data/e2e/media");
+  await page.route("**/api/views", (route) => route.fulfill({ status: 204 }));
 
   const source = await sharp({
     create: { width: 800, height: 600, channels: 3, background: "#75608e" },
@@ -32,6 +33,7 @@ test("published photos serve sanitized share images and keep originals private",
     { slug: "esther-passaris-pan-african-parliament-december-2026-session-review", name: "Pan-African Parliament" },
   ];
 
+  const published: Array<{ slug: string; alt: string; original: string; shareUrl: string }> = [];
   for (const story of stories) {
     const id = randomUUID();
     const image = await storeProcessedImage(id, processed);
@@ -83,8 +85,11 @@ test("published photos serve sanitized share images and keep originals private",
 
     expect(await publishMediaAssets([id])).toBe(1);
     await repo.setArticleStatus(article.id, "published", actor);
+    published.push({ slug: story.slug, alt, original, shareUrl });
+  }
 
-    const path = "/news/" + story.slug;
+  for (const { slug, alt, original, shareUrl } of published) {
+    const path = "/news/" + slug;
     expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.getByRole("img", { name: alt }).first()).toBeVisible();
 
