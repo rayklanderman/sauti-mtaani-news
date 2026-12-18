@@ -1,246 +1,117 @@
 import Link from "next/link";
 
+import { prepareStoriesAction, startResearchAction } from "@/app/publishing/actions";
 import { ExampleChips } from "@/components/publishing/example-chips";
 import { ResearchSubmitButton } from "@/components/publishing/submit-button";
 import { aiConfigStatus } from "@/lib/ai/config";
+import { supportedClaims } from "@/lib/ai/newsroom";
 import { getSession, listSessions } from "@/lib/ai/store";
 import { formatDateTime } from "@/lib/utils";
-import { followUpResearchAction, prepareStoriesAction, rejectStoryAction, startResearchAction } from "@/app/publishing/actions";
 
 const EXAMPLES = [
-  "Find the latest verified news involving Esther Passaris from the past seven days. Check the Pan-African Parliament, Parliament of Kenya and credible independent reporting. Identify stories we have not covered.",
   "Check today's Pan-African Parliament proceedings for documented contributions by Kenyan delegates.",
-  "Find official information about new bursary programmes.",
-  "Identify public-interest stories we have not covered this week.",
+  "Find the latest public-interest news in Nairobi this week.",
 ];
 
-const CHIP: Record<string, string> = {
-  corroborated: "border-emerald-700 text-emerald-800",
-  "primary-source-confirmed": "border-emerald-700 text-emerald-800",
-  "attributed-statement": "border-sky-700 text-sky-800",
-  "conflicting-evidence": "border-red-700 text-red-800",
-  "insufficient-evidence": "border-red-700 text-red-800",
-  unverified: "border-red-700 text-red-800",
-};
-
 export async function ResearchWorkspace({ sessionId, error }: { sessionId?: string; error?: string }) {
-  const status = aiConfigStatus();
-  const session = sessionId ? await getSession(sessionId).catch(() => null) : null;
-  const history = await listSessions(10).catch(() => []);
-  const story = session?.report;
+  const config = aiConfigStatus();
+  const [session, history] = await Promise.all([
+    sessionId ? getSession(sessionId).catch(() => null) : Promise.resolve(null),
+    listSessions(8).catch(() => []),
+  ]);
+  const report = session?.report;
+  const drafts = report?.drafts ?? [];
+  const canRetry = report?.stories.some((story, index) => (
+    supportedClaims(story).length > 0 && story.coverage.status !== "already-covered"
+      && !drafts.some((draft) => draft.storyIndex === index)
+  ));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-[26px] font-semibold text-navy">Research</h1>
-        <p className="mt-1 max-w-2xl text-[13px] leading-5 text-ink-muted">
-          Describe what to look for in plain language. The Studio searches official and independent sources,
-          retrieves the actual pages, verifies claims against them, checks what we have already published,
-          and presents a report. Nothing is published from research alone.
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header>
+        <h1 className="font-serif text-[30px] font-semibold leading-tight text-navy sm:text-[38px]">AI Publishing Studio</h1>
+        <p className="mt-2 text-[14px] leading-6 text-ink-muted">Enter a news topic. The Studio will check sources, find photographs and prepare drafts for your review.</p>
+      </header>
 
-      {!status.ready && (
+      {!config.ready && (
         <p role="status" className="border border-rule bg-cream px-4 py-3 text-[13px] leading-5 text-ink-muted">
-          Research is not ready yet: {status.problems.join(" ")} Add the keys in <code>.env.local</code> on the
-          server (see Settings), then reload this page.
+          {config.problems.join(" ")}{" "}<Link href="/publishing/settings" className="font-semibold underline">Studio settings</Link>
         </p>
       )}
-      {error && (
-        <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-[13px] text-red-900">
-          {error}
-        </p>
-      )}
+      {error && <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-[13px] text-red-900">{error}</p>}
 
-      <form action={startResearchAction} className="border border-rule bg-white p-4">
-        <label htmlFor="instruction" className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-faint">
-          Research instruction
-        </label>
-        <textarea
-          id="instruction"
-          name="instruction"
-          required
-          minLength={10}
-          rows={4}
-          placeholder={EXAMPLES[0]}
-          className="mt-2 w-full border border-rule px-3 py-2 text-[14px] leading-6 focus:border-orange focus:outline-none"
-        />
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <label className="text-[12px] text-ink-muted">
-            Window{" "}
-            <select name="days" className="ml-1 border border-rule px-2 py-1.5 text-[13px]" defaultValue="7">
-              <option value="1">Past 24 hours</option>
-              <option value="7">Past 7 days</option>
-              <option value="30">Past 30 days</option>
-              <option value="90">Past 90 days</option>
-            </select>
-          </label>
-          <label className="text-[12px] text-ink-muted">
-            Depth{" "}
-            <select name="depth" className="ml-1 border border-rule px-2 py-1.5 text-[13px]" defaultValue="standard">
-              <option value="quick">Quick</option>
-              <option value="standard">Standard</option>
-              <option value="deep">Deep</option>
-            </select>
-          </label>
+      <form action={startResearchAction} className="overflow-hidden border border-rule bg-white">
+        <div className="border-t-4 border-orange px-4 pt-4 sm:px-6 sm:pt-5">
+          <label htmlFor="instruction" className="text-[14px] font-semibold text-navy">What should we cover?</label>
+          <textarea
+            id="instruction"
+            name="instruction"
+            required
+            minLength={3}
+            maxLength={1600}
+            rows={3}
+            placeholder="Enter a topic, person, event or source link"
+            className="mt-2 w-full resize-y border border-rule bg-cream/40 px-3 py-3 text-[15px] leading-6 text-navy focus:border-orange focus:outline-none focus:ring-1 focus:ring-orange"
+          />
+          <ExampleChips examples={EXAMPLES} />
+        </div>
+        <div className="mt-3 border-t border-rule bg-cream/40 px-4 py-3 sm:px-6">
           <ResearchSubmitButton />
         </div>
-        <ExampleChips examples={EXAMPLES} />
       </form>
 
+      {session && (
+        <section aria-labelledby="studio-results" className="space-y-3 border border-rule bg-white p-4 sm:p-6">
+          <h2 id="studio-results" className="font-serif text-[22px] font-semibold text-navy">{drafts.length || session.articleId ? "Drafts for review" : "Research results"}</h2>
+          {session.error && <p role="alert" className="text-[13px] text-red-800">{session.error}</p>}
+          {drafts.length > 0 ? (
+            <ul className="divide-y divide-rule border-y border-rule">
+              {drafts.map((draft) => (
+                <li key={draft.articleId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <span className="min-w-0 font-semibold text-navy">{report?.stories[draft.storyIndex]?.headline ?? "Studio article"}</span>
+                  <Link href={"/publishing/articles/" + draft.articleId} className="btn btn-ghost">Review draft</Link>
+                </li>
+              ))}
+            </ul>
+          ) : session.articleId ? (
+            <Link href={"/publishing/articles/" + session.articleId} className="btn btn-ghost">Review draft</Link>
+          ) : report && !canRetry ? (
+            <p className="text-[13px] leading-5 text-ink-muted">The Studio found no new story with enough retrieved evidence to draft.</p>
+          ) : null}
+          {canRetry && session.status !== "preparing-article" && (
+            <form action={prepareStoriesAction}>
+              <input type="hidden" name="sessionId" value={session.id} />
+              <button type="submit" className="btn btn-ghost">Prepare remaining drafts</button>
+            </form>
+          )}
+          {Boolean(report?.sources.length) && (
+            <details className="text-[13px]">
+              <summary className="cursor-pointer font-semibold text-navy">Sources checked ({report?.sources.length})</summary>
+              <ul className="mt-2 space-y-2">
+                {report?.sources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-orange-ink underline">{source.title}</a>
+                    {source.retrieved === false && <span className="ml-2 text-ink-faint">Page text unavailable</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+
       {history.length > 0 && (
-        <section className="border border-rule bg-white">
-          <h2 className="border-b border-rule px-4 py-3 font-serif text-lg text-navy">Research history</h2>
-          <ul className="divide-y divide-rule">
+        <details className="border border-rule bg-white px-4 py-3 sm:px-6">
+          <summary className="cursor-pointer font-semibold text-navy">Recent research</summary>
+          <ul className="mt-2 divide-y divide-rule">
             {history.map((entry) => (
-              <li key={entry.id} className="px-4 py-2.5 text-[13px]">
-                <Link href={`/publishing/research?session=${entry.id}`} className="font-medium text-navy hover:text-orange-ink">
-                  {entry.instruction.slice(0, 110)}
-                </Link>
-                <span className="block text-[11px] text-ink-faint">
-                  {formatDateTime(entry.createdAt)} · {entry.status.replaceAll("-", " ")}
-                  {entry.report ? ` · ${entry.report.stories.length} stories` : ""}
-                </span>
+              <li key={entry.id} className="py-2 text-[13px]">
+                <Link href={"/publishing?session=" + entry.id} className="font-medium text-navy hover:text-orange-ink">{entry.instruction.slice(0, 115)}</Link>
+                <span className="block text-[11px] text-ink-faint">{formatDateTime(entry.createdAt)} · {entry.status.replaceAll("-", " ")}</span>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {session && (
-        <section className="space-y-4">
-          <div className="border border-rule bg-white px-4 py-3 text-[13px] text-ink-muted">
-            Session <span className="font-semibold text-navy">{session.status.replaceAll("-", " ")}</span>
-            {session.error ? <span className="block text-red-800">{session.error}</span> : null}
-            {story ? (
-              <span className="block">
-                Retrieved {formatDateTime(story.retrievedAt)} · {story.provider} · {story.sources.length} sources ·{" "}
-                {story.stories.length} proposed stories
-              </span>
-            ) : null}
-          </div>
-
-          {story && (
-            <form action={prepareStoriesAction} className="space-y-4">
-              <input type="hidden" name="sessionId" value={session.id} />
-              {story.stories.map((s, index) => (
-                <article key={`${s.headline}-${index}`} className="border border-rule bg-white p-4">
-                  <div className="flex flex-wrap items-start gap-3">
-                    <input
-                      type="checkbox"
-                      name="storyIndex"
-                      value={index}
-                      disabled={s.coverage.status === "already-covered"}
-                      aria-label={`Select: ${s.headline}`}
-                      className="mt-1.5 size-4 shrink-0 accent-[#ea580c]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-serif text-[19px] font-semibold text-navy">{s.headline}</h3>
-                      <p className="mt-1 text-[13px] leading-5 text-ink-muted">{s.summary}</p>
-                      <p className="mt-2 text-[11px] text-ink-faint">
-                        {s.eventDate ? `Event date: ${s.eventDate} · ` : ""}
-                        Coverage: <span className="font-semibold text-navy">{s.coverage.status.replaceAll("-", " ")}</span>
-                        {s.coverage.slug ? (
-                          <>
-                            {" · "}
-                            <Link href={`/news/${s.coverage.slug}`} className="underline hover:text-orange-ink">
-                              existing article
-                            </Link>
-                          </>
-                        ) : null}
-                        {s.categorySlug ? ` · Suggested section: ${s.categorySlug}` : ""}
-                      </p>
-                      {s.claims.length > 0 && (
-                        <ul className="mt-3 space-y-1.5">
-                          {s.claims.map((claim, i) => (
-                            <li key={i} className="text-[13px] leading-5">
-                              <span className={`mr-2 inline-block border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${CHIP[claim.status] ?? CHIP.unverified}`}>
-                                {claim.status.replaceAll("-", " ")}
-                              </span>
-                              {claim.text}
-                              {claim.sourceUrls.map((url) => (
-                                <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-orange-ink underline underline-offset-2">
-                                  source
-                                </a>
-                              ))}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {s.questions.length > 0 && <p className="mt-2 text-[12px] text-ink-muted">Open questions: {s.questions.join("; ")}</p>}
-                      {s.contradictions.length > 0 && <p className="mt-1 text-[12px] text-red-800">Conflicts: {s.contradictions.join("; ")}</p>}
-                      {s.images.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-3">
-                          {s.images.slice(0, 4).map((image, i) => (
-                            <figure key={i} className="w-36">
-                              {image.imageUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={image.imageUrl} alt={image.title ?? "Photograph candidate"} className="h-24 w-36 border border-rule object-cover" loading="lazy" />
-                              ) : (
-                                <div className="flex h-24 w-36 items-center justify-center border border-rule bg-cream text-[10px] text-ink-faint">Library media</div>
-                              )}
-                              <figcaption className="mt-1 text-[10px] leading-4 text-ink-faint">
-                                {image.title ?? "Untitled"} · rights: <span className="font-semibold">{image.rights}</span>
-                              </figcaption>
-                            </figure>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-              {story.sources.length > 0 && (
-                <details className="border border-rule bg-white px-4 py-3">
-                  <summary className="cursor-pointer text-[13px] font-semibold text-navy">Retrieved sources ({story.sources.length})</summary>
-                  <ul className="mt-2 space-y-1 text-[12px]">
-                    {story.sources.map((source) => (
-                      <li key={source.url}>
-                        <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-orange-ink underline underline-offset-2">
-                          {source.title}
-                        </a>
-                        {source.publishedAt ? <span className="text-ink-faint"> · {source.publishedAt}</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="submit" className="btn btn-primary">
-                  Prepare selected stories as drafts
-                </button>
-                <span className="text-[12px] text-ink-faint">Drafts only — publication always needs explicit approval below.</span>
-              </div>
-            </form>
-          )}
-
-          {story?.stories.map((s, index) => (
-            <form key={index} action={rejectStoryAction} className="inline">
-              <input type="hidden" name="sessionId" value={session.id} />
-              <input type="hidden" name="storyIndex" value={index} />
-              <button type="submit" className="text-[11px] font-semibold text-ink-faint underline underline-offset-2 hover:text-red-800">
-                Reject “{s.headline.slice(0, 48)}…”
-              </button>
-            </form>
-          ))}
-
-          <form action={followUpResearchAction} className="border border-rule bg-white p-4">
-            <input type="hidden" name="sessionId" value={session.id} />
-            <label htmlFor="followup" className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-faint">
-              Follow-up instruction
-            </label>
-            <input
-              id="followup"
-              name="instruction"
-              required
-              placeholder="e.g. Search deeper and find another independent source; verify this quotation; find photographs of the actual event"
-              className="mt-2 w-full border border-rule px-3 py-2 text-[14px] focus:border-orange focus:outline-none"
-            />
-            <button type="submit" className="btn mt-3">
-              Search further
-            </button>
-          </form>
-        </section>
+        </details>
       )}
     </div>
   );

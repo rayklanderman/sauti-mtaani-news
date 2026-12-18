@@ -17,7 +17,7 @@ test.describe("publishing studio", () => {
     await page.fill("#password", ADMIN.password);
     await page.getByRole("button", { name: "Sign in to the newsroom" }).click();
     await page.waitForURL("**/publishing");
-    await expect(page.getByRole("heading", { name: "Research" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI Publishing Studio" })).toBeVisible();
   });
 
   test("open-redirect attempts via next are refused", async ({ page }) => {
@@ -26,7 +26,7 @@ test.describe("publishing studio", () => {
     expect(page.url()).not.toContain("evil.example");
   });
 
-  test("every studio section renders and AI stays disabled without keys", async ({ page }) => {
+  test("every studio section renders with one prompt input", async ({ page }) => {
     await signIn(page);
     await page.waitForURL(/\/admin/);
     for (const href of [
@@ -42,9 +42,9 @@ test.describe("publishing studio", () => {
       await expect(page.locator("body"), href).not.toContainText("Application error");
     }
     await page.goto("/publishing/research");
-    await expect(page.getByLabel("Research instruction")).toBeVisible();
+    await expect(page.getByLabel("What should we cover?")).toBeVisible();
     await page.getByRole("button", { name: /Check today's Pan-African/ }).click();
-    await expect(page.getByLabel("Research instruction")).toHaveValue(/Check today's Pan-African/);
+    await expect(page.getByLabel("What should we cover?")).toHaveValue(/Check today's Pan-African/);
     const settings = await page.goto("/publishing/settings");
     expect(settings?.status()).toBe(200);
     expect(settings?.headers()["content-security-policy"] ?? "").toMatch(/img-src 'self' data: blob: https:;/);
@@ -56,5 +56,42 @@ test.describe("publishing studio", () => {
     expect(response?.status()).toBe(200);
     const body = await page.locator("body").innerText();
     expect(body).toContain("sitemap-news/0.9");
+  });
+
+  test("prepares several stories from one prompt and publishes the reviewed story to Latest and its sections", async ({ page, request }) => {
+    await page.route("https://example.org/**", (route) => route.fulfill({ status: 204 }));
+    await page.route("**/api/views", (route) => route.fulfill({ status: 204 }));
+    await signIn(page, "/publishing");
+    await page.waitForURL("**/publishing");
+
+    await page.getByLabel("What should we cover?").fill("Find the recent Nairobi community clinic funding announcement and the new Kenyan childhood vaccine survey.");
+    await page.getByRole("button", { name: "Research and draft" }).click();
+    await page.waitForURL(/\/publishing\?session=/);
+    await expect(page.getByRole("heading", { name: "Drafts for review" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Review draft" })).toHaveCount(2);
+    const firstPath = "/news/nairobi-county-announces-community-clinic-funding";
+    const secondPath = "/news/kenyan-researchers-publish-a-childhood-vaccine-survey";
+    expect((await request.get(firstPath)).status()).toBe(404);
+    expect((await request.get(secondPath)).status()).toBe(404);
+
+    await page.getByRole("link", { name: "Review draft" }).first().click();
+    await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nairobi county announces community clinic funding" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "County health funding statement" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Photo suggestions" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Additional sections" })).toContainText("Nairobi");
+    await expect(page.getByRole("link", { name: "Unavailable social post" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Approve this revision" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Approve and publish" }).click();
+    await expect(page.getByRole("heading", { name: "Published article" })).toBeVisible();
+    expect((await request.get(firstPath)).status()).toBe(200);
+    expect((await request.get(secondPath)).status()).toBe(404);
+
+    await page.goto("/latest");
+    await expect(page.locator("main article").first()).toContainText("Nairobi county announces community clinic funding");
+    for (const section of ["health", "nairobi"]) {
+      await page.goto("/section/" + section);
+      await expect(page.locator('a[href="' + firstPath + '"]').first()).toBeAttached();
+    }
   });
 });

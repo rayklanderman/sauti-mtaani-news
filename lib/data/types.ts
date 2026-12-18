@@ -140,7 +140,7 @@ export interface NewsRepository {
     id: string,
     status: ArticleStatus,
     actor: Actor,
-    opts?: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null },
+    opts?: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null; expectedUpdatedAt?: string },
   ): Promise<Article>;
   deleteArticle(id: string, actor: Actor): Promise<void>;
   listRevisions(articleId: string): Promise<Revision[]>;

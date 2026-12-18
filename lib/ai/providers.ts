@@ -6,6 +6,7 @@ export interface SearchHit {
   description: string | null;
   markdown: string | null;
   publishedAt: string | null;
+  photoUrl?: string | null;
 }
 
 export interface ImageHit {
@@ -24,7 +25,8 @@ async function fetchJson(url: string, init: RequestInit, label: string): Promise
   for (let attempt = 0; attempt < 3; attempt += 1) {
     let response: Response;
     try {
-      response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const timeout = AbortSignal.timeout(TIMEOUT_MS);
+      response = await fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
     } catch {
       throw new Error(`${label} request failed (network or timeout).`);
     }
@@ -79,6 +81,50 @@ export function assertPublicUrl(raw: string): URL {
   return url;
 }
 
+function readSearchHit(row: unknown): SearchHit | null {
+  const hit = asRecord(row);
+  const metadata = asRecord(hit.metadata);
+  const url = asString(hit.url) ?? asString(metadata.sourceURL) ?? asString(metadata.url);
+  if (!url) return null;
+
+  let photoUrl = asString(metadata.ogImage) ?? asString(metadata.ogImageUrl);
+  try {
+    assertPublicUrl(url);
+  } catch {
+    return null;
+  }
+  if (photoUrl) {
+    try {
+      assertPublicUrl(photoUrl);
+    } catch {
+      photoUrl = null;
+    }
+  }
+  return {
+    url,
+    title: asString(hit.title) ?? asString(metadata.title) ?? url,
+    description: asString(hit.description) ?? asString(metadata.description),
+    markdown: asString(hit.markdown),
+    publishedAt: asString(hit.publishedAt) ?? asString(hit.date) ?? asString(metadata.publishedTime),
+    photoUrl,
+  };
+}
+
+export async function firecrawlReadSource(raw: string): Promise<SearchHit | null> {
+  const url = assertPublicUrl(raw).href;
+  const key = aiConfig().firecrawlApiKey;
+  if (!key) throw new Error("Firecrawl is not configured.");
+  const body = await fetchJson("https://api.firecrawl.dev/v2/scrape", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: 18_000 }),
+    signal: AbortSignal.timeout(24_000),
+  }, "Firecrawl source retrieval");
+  const page = asRecord(body.data);
+  const hit = readSearchHit({ url, ...page });
+  return hit;
+}
+
 export async function firecrawlSearch(query: string, limit: number, days: number): Promise<SearchHit[]> {
   const key = aiConfig().firecrawlApiKey;
   if (!key) throw new Error("Firecrawl is not configured.");
@@ -94,35 +140,30 @@ export async function firecrawlSearch(query: string, limit: number, days: number
         country: "KE",
         tbs: `qdr:d${Math.max(1, Math.min(90, days))}`,
         scrapeOptions: { formats: ["markdown"], onlyMainContent: true },
+        timeout: 20_000,
       }),
+      signal: AbortSignal.timeout(25_000),
     },
     "Firecrawl search",
   );
   const data = asRecord(body.data);
   const rows = [...(Array.isArray(data.web) ? data.web : []), ...(Array.isArray(data.news) ? data.news : [])];
-  const hits: SearchHit[] = [];
-  for (const row of rows) {
-    const hit = asRecord(row);
-    const url = asString(hit.url);
-    if (!url) continue;
-    try {
-      assertPublicUrl(url);
-    } catch {
-      continue;
-    }
-    hits.push({
-      url,
-      title: asString(hit.title) ?? url,
-      description: asString(hit.description),
-      markdown: asString(hit.markdown),
-      publishedAt: asString(hit.publishedAt) ?? asString(hit.date),
-    });
-  }
+  const hits = rows.flatMap((row) => readSearchHit(row) ?? []);
   const seen = new Set<string>();
   return hits.filter((hit) => (seen.has(hit.url) ? false : (seen.add(hit.url), true)));
 }
 
-export async function firecrawlImages(query: string, limit: number): Promise<ImageHit[]> {
+function publicSourceLink(value: unknown): string | null {
+  const url = asString(value);
+  if (!url) return null;
+  try {
+    return assertPublicUrl(url).href;
+  } catch {
+    return null;
+  }
+}
+
+export async function firecrawlImages(query: string, limit: number, days?: number): Promise<ImageHit[]> {
   const key = aiConfig().firecrawlApiKey;
   if (!key || limit === 0) return [];
   const body = await fetchJson(
@@ -130,7 +171,8 @@ export async function firecrawlImages(query: string, limit: number): Promise<Ima
     {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: `${query} larger:1200x675`, sources: ["images"], limit, country: "KE" }),
+      body: JSON.stringify({ query, sources: ["images"], limit, country: "KE", ...(days ? { tbs: "qdr:d" + days } : {}) }),
+      signal: AbortSignal.timeout(20_000),
     },
     "Firecrawl image search",
   );
@@ -148,7 +190,7 @@ export async function firecrawlImages(query: string, limit: number): Promise<Ima
     }
     hits.push({
       imageUrl,
-      pageUrl: asString(hit.url),
+      pageUrl: publicSourceLink(hit.url),
       title: asString(hit.title),
       width: typeof hit.imageWidth === "number" ? hit.imageWidth : null,
       height: typeof hit.imageHeight === "number" ? hit.imageHeight : null,

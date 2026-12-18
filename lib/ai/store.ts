@@ -36,6 +36,7 @@ export interface ProposedStory {
   eventDate: string | null;
   publicInterest: string;
   categorySlug: string | null;
+  secondaryCategorySlugs?: string[];
   claims: Claim[];
   sourceUrls: string[];
   questions: string[];
@@ -50,7 +51,8 @@ export interface ResearchReport {
   retrievedAt: string;
   model: string;
   provider: string;
-  sources: { url: string; title: string; publishedAt: string | null }[];
+  sources: { url: string; title: string; publishedAt: string | null; retrieved?: boolean }[];
+  drafts?: { articleId: string; storyIndex: number }[];
   stories: ProposedStory[];
   notes: string[];
 }
@@ -179,11 +181,15 @@ export async function listSessions(limit = 20): Promise<ResearchSession[]> {
 
 export async function findSessionByArticle(articleId: string): Promise<ResearchSession | null> {
   if (resolveDataSource() === "filesystem") {
-    return (await readFileSessions()).find((entry) => entry.articleId === articleId) ?? null;
+    return (await readFileSessions()).find((entry) => entry.articleId === articleId
+      || entry.report?.drafts?.some((draft) => draft.articleId === articleId)) ?? null;
   }
   const client = await createSupabaseServerClient();
   const { data } = await client.from("news_research_sessions").select("*").eq("article_id", articleId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return data ? mapRow(data as SessionRow) : null;
+  if (data) return mapRow(data as SessionRow);
+  const { data: batch } = await client.from("news_research_sessions").select("*")
+    .contains("report", { drafts: [{ articleId }] }).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return batch ? mapRow(batch as SessionRow) : null;
 }
 
 export async function recordUsage(actorId: string | null, usage: ResearchSession["usage"]): Promise<void> {

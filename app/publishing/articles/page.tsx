@@ -24,9 +24,9 @@ export default async function StudioArticlesPage({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-[26px] font-semibold text-navy">Articles</h1>
-          <p className="mt-1 text-[13px] text-ink-muted">{total} articles. AI-prepared drafts and manual articles share the same newsroom editor and publishing service.</p>
+          <p className="mt-1 text-[13px] text-ink-muted">{total} articles. Open an article to review its draft or published version.</p>
         </div>
-        <Link href="/admin/articles/new" className="btn btn-accent">Create manually</Link>
+        <Link href="/publishing" className="btn btn-accent">Start with AI</Link>
       </div>
       {error && (
         <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-[13px] text-red-900">{error}</p>

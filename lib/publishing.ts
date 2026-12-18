@@ -217,7 +217,7 @@ export async function publishArticleById(
   await publishMediaAssets(collectMediaIds(article));
   const published = await repo.setArticleStatus(article.id, "published", actor, {
     publishedAt: new Date().toISOString(),
-    note: "Published through the shared editorial service",
+    ...(opts.expectedApprovalHash ? { expectedUpdatedAt: article.updatedAt, note: "Reviewed and approved in the AI Publishing Studio" } : { note: "Published through the shared editorial service" }),
   });
 
   revalidatePath(`/news/${published.slug}`);
@@ -244,7 +244,7 @@ export async function publishArticleById(
     actorId: actor.id, actorEmail: actor.email, action: "article.publish",
     entityType: "article", entityId: published.id,
     summary: verified ? "Published and public URL verified" : "Published; public URL verification pending",
-    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), warnings: validation.warnings },
+    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), approvalHash: opts.expectedApprovalHash ?? null, warnings: validation.warnings },
   });
   return { articleId, slug: published.slug, url, alreadyPublished: false, verified, warnings: validation.warnings };
 }

@@ -3,145 +3,119 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { prepareArticle } from "@/lib/ai/prepare";
+import { researchWindow, supportedClaims } from "@/lib/ai/newsroom";
+import { runResearch } from "@/lib/ai/research";
+import { findSessionByArticle, getSession, updateSession, type ResearchSession } from "@/lib/ai/store";
 import { requireActor } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
-import { BLOCKING_CLAIM_STATES, approvalHash, headlineSimilarity } from "@/lib/ai/editorial";
-import { prepareArticle } from "@/lib/ai/prepare";
-import { runResearch } from "@/lib/ai/research";
-import { findSessionByArticle, getSession, updateSession } from "@/lib/ai/store";
-import { publishArticleById } from "@/lib/publishing";
+import type { Actor } from "@/lib/data/types";
+import { publishArticleById, type PublishResult } from "@/lib/publishing";
 
-function backToResearch(sessionId: string, extra = ""): never {
-  redirect(`/publishing/research?session=${sessionId}${extra}`);
+function studioPath(sessionId?: string, error?: string): string {
+  const query = new URLSearchParams();
+  if (sessionId) query.set("session", sessionId);
+  if (error) query.set("error", error);
+  return "/publishing" + (query.size ? "?" + query.toString() : "");
+}
+
+async function prepareDrafts(actor: Actor, session: ResearchSession): Promise<string> {
+  const report = session.report;
+  if (!report) return studioPath(session.id);
+  const drafts = [...(report.drafts ?? [])];
+  if (drafts.length === 0 && session.articleId) {
+    return "/publishing/articles/" + session.articleId;
+  }
+  const selected = report.stories.flatMap((story, storyIndex) => (
+    story.coverage.status === "already-covered" || supportedClaims(story).length === 0
+      || drafts.some((draft) => draft.storyIndex === storyIndex)
+      ? [] : [{ story, storyIndex }]
+  ));
+  if (!selected.length && !drafts.length) {
+    return studioPath(session.id, "The research found no new story with enough retrieved evidence to draft.");
+  }
+
+  if (selected.length) await updateSession(session.id, { status: "preparing-article", error: null });
+  let failed = 0;
+  for (let offset = 0; offset < selected.length; offset += 2) {
+    const batch = selected.slice(offset, offset + 2);
+    const results = await Promise.allSettled(batch.map(({ story }) => prepareArticle(actor, session, story)));
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") {
+        failed += 1;
+        continue;
+      }
+      drafts.push({ articleId: result.value, storyIndex: batch[index]!.storyIndex });
+    }
+    await updateSession(session.id, { articleId: drafts[0]?.articleId, report: { ...report, drafts } });
+  }
+
+  if (selected.length) await updateSession(session.id, { status: drafts.length ? "awaiting-approval" : "awaiting-selection" });
+  revalidatePath("/publishing/articles");
+  if (failed) {
+    const detail = failed === 1 ? "One draft could not be prepared." : failed + " drafts could not be prepared.";
+    return studioPath(session.id, detail + " Retry preparation to continue from this research.");
+  }
+  return drafts.length === 1 ? "/publishing/articles/" + drafts[0]!.articleId : studioPath(session.id);
 }
 
 export async function startResearchAction(formData: FormData) {
   const actor = await requireActor();
   const instruction = String(formData.get("instruction") ?? "").trim();
-  const days = Math.min(90, Math.max(1, Number(formData.get("days") ?? 7) || 7));
-  const depth = String(formData.get("depth") ?? "standard");
-  if (instruction.length < 10) redirect(`/publishing/research?error=${encodeURIComponent("Describe the research you need (at least a short sentence).")}`);
-  try {
-    const session = await runResearch(actor, instruction, days, depth);
-    backToResearch(session.id);
-  } catch (error) {
-    redirect(`/publishing/research?error=${encodeURIComponent(error instanceof Error ? error.message : "Research failed.")}`);
+  if (instruction.length < 3 || instruction.length > 1600) {
+    redirect(studioPath(undefined, "Enter a news topic or a prompt of up to 1,600 characters."));
   }
-}
 
-export async function followUpResearchAction(formData: FormData) {
-  const actor = await requireActor();
-  const previousId = String(formData.get("sessionId") ?? "");
-  const followUp = String(formData.get("instruction") ?? "").trim();
-  if (!previousId || followUp.length < 4) redirect(`/publishing/research?error=${encodeURIComponent("Write a short follow-up instruction.")}`);
-  const previous = await getSession(previousId).catch(() => null);
-  const context = previous?.report
-    ? `\n\nContext from earlier research (session ${previousId}):\n${previous.report.stories.map((s) => `- ${s.headline} (${s.sourceUrls.join(", ")})`).join("\n")}\nSources:\n${previous.report.sources.map((s) => s.url).join("\n")}`
-    : "";
+  let session: ResearchSession | undefined;
+  let destination: string;
   try {
-    const session = await runResearch(
-      actor,
-      `${previous?.instruction ?? "Follow-up research"}\n\nFollow-up instruction: ${followUp}${context}`,
-      previous?.options.days ?? 7,
-      previous?.options.depth ?? "standard",
-    );
-    backToResearch(session.id);
+    session = await runResearch(actor, instruction, researchWindow(instruction), "standard");
+    destination = await prepareDrafts(actor, session);
   } catch (error) {
-    redirect(`/publishing/research?session=${previousId}&error=${encodeURIComponent(error instanceof Error ? error.message : "Follow-up research failed.")}`);
+    destination = studioPath(session?.id, error instanceof Error ? error.message : "The Studio could not prepare a draft.");
   }
+  redirect(destination);
 }
 
 export async function prepareStoriesAction(formData: FormData) {
   const actor = await requireActor();
   const sessionId = String(formData.get("sessionId") ?? "");
-  const indexes = formData.getAll("storyIndex").map(String).filter(Boolean);
-  const session = await getSession(sessionId).catch(() => null);
-  if (!session?.report) redirect(`/publishing/research?error=${encodeURIComponent("That research session is no longer available.")}`);
-  const prepared: string[] = [];
+  let destination: string;
   try {
-    for (const index of indexes) {
-      const story = session.report.stories[Number(index)];
-      if (!story) continue;
-      if (story.coverage.status === "already-covered") continue;
-      prepared.push(await prepareArticle(actor, session, story));
-    }
+    const session = await getSession(sessionId);
+    if (!session?.report) throw new Error("That research is unavailable.");
+    destination = await prepareDrafts(actor, session);
   } catch (error) {
-    redirect(`/publishing/research?session=${sessionId}&error=${encodeURIComponent(error instanceof Error ? error.message : "Article preparation failed.")}`);
+    destination = studioPath(sessionId, error instanceof Error ? error.message : "The Studio could not prepare a draft.");
   }
-  if (!prepared.length) {
-    redirect(`/publishing/research?session=${sessionId}&error=${encodeURIComponent("Select at least one story that is not already covered.")}`);
-  }
-  redirect(`/publishing/articles/${prepared[0]}?prepared=${prepared.length}`);
-}
-
-export async function rejectStoryAction(formData: FormData) {
-  await requireActor();
-  const sessionId = String(formData.get("sessionId") ?? "");
-  const index = Number(formData.get("storyIndex") ?? -1);
-  const session = await getSession(sessionId).catch(() => null);
-  if (session?.report && index >= 0) {
-    const stories = session.report.stories.filter((_, i) => i !== index);
-    await updateSession(sessionId, { report: { ...session.report, stories } });
-  }
-  backToResearch(sessionId);
-}
-
-export async function approveRevisionAction(formData: FormData) {
-  const actor = await requireActor();
-  if (!["admin", "editor"].includes(actor.role)) {
-    redirect(`/publishing/articles/${String(formData.get("articleId"))}?error=${encodeURIComponent("Only editors and administrators can approve articles for publication.")}`);
-  }
-  const articleId = String(formData.get("articleId") ?? "");
-  const repo = await getRepository();
-  const article = await repo.getArticleById(articleId);
-  if (!article) redirect(`/publishing/articles?error=${encodeURIComponent("That article no longer exists.")}`);
-  const hash = approvalHash(article, await repo.listArticleTagIds(articleId));
-  const session = await findSessionByArticle(articleId).catch(() => null);
-  if (session) {
-    await updateSession(session.id, { approvalHash: hash, approvedRevisionNote: `Approved by ${actor.email} at ${new Date().toISOString()}` });
-  }
-  await repo.logAudit({
-    actorId: actor.id, actorEmail: actor.email, action: "publishing.revision_approved",
-    entityType: "article", entityId: articleId,
-    summary: "Editor approved this exact article revision for publication",
-    metadata: { approvalHash: hash.slice(0, 12), sessionId: session?.id ?? null },
-  });
-  revalidatePath(`/publishing/articles/${articleId}`);
-  redirect(`/publishing/articles/${articleId}?approved=1`);
+  redirect(destination);
 }
 
 export async function publishApprovedAction(formData: FormData) {
   const actor = await requireActor();
   const articleId = String(formData.get("articleId") ?? "");
-  const repo = await getRepository();
-  const article = await repo.getArticleById(articleId).catch(() => null);
-  const session = await findSessionByArticle(articleId).catch(() => null);
+  const revision = String(formData.get("revision") ?? "");
+  const page = "/publishing/articles/" + encodeURIComponent(articleId);
+  let result: PublishResult;
   try {
-    if (!["admin", "editor"].includes(actor.role)) throw new Error("Only editors and administrators can publish.");
-    if (!article) throw new Error("That article no longer exists.");
-    if (!session?.approvalHash) throw new Error("This revision has not been approved. Use “Approve this revision” first, then publish.");
-    if (session.report) {
-      const story = session.report.stories.reduce(
-        (best, s) => (headlineSimilarity(s.headline, article.headline) > (best ? headlineSimilarity(best.headline, article.headline) : -1) ? s : best),
-        session.report.stories[0],
-      );
-      const blocked = story?.claims.filter((c) => BLOCKING_CLAIM_STATES.includes(c.status as never)) ?? [];
-      if (blocked.length) {
-        throw new Error(`Publication is blocked: unverified or conflicting claims remain (${blocked.map((c) => c.status).join(", ")}). Edit the article or gather stronger evidence first.`);
-      }
-    }
-    const result = await publishArticleById(articleId, actor, { expectedApprovalHash: session.approvalHash });
-    await updateSession(session.id, { status: "published" }).catch(() => undefined);
-    redirect(`/publishing/articles/${articleId}?published=1&url=${encodeURIComponent(result.url)}&verified=${result.verified ? "1" : "0"}`);
+    if (!/^[a-f0-9]{64}$/.test(revision)) throw new Error("Open the article preview before approving it.");
+    result = await publishArticleById(articleId, actor, { expectedApprovalHash: revision });
   } catch (error) {
-    redirect(`/publishing/articles/${articleId}?error=${encodeURIComponent(error instanceof Error ? error.message : "Publication failed.")}`);
+    redirect(page + "?error=" + encodeURIComponent(error instanceof Error ? error.message : "Publication failed."));
   }
-}
 
-export async function submitForReviewAction(formData: FormData) {
-  const actor = await requireActor();
-  const articleId = String(formData.get("articleId") ?? "");
-  const repo = await getRepository();
-  await repo.setArticleStatus(articleId, "review", actor, { note: "Submitted for review from the Publishing Studio" });
-  redirect(`/publishing/articles/${articleId}?review=1`);
+  const session = await findSessionByArticle(articleId).catch(() => null);
+  if (session) {
+    const repo = await getRepository();
+    const ids = session.report?.drafts?.map((draft) => draft.articleId) ?? [articleId];
+    const published = await Promise.all(ids.map(async (id) => (
+      id === articleId || (await repo.getArticleById(id))?.status === "published"
+    ))).catch(() => []);
+    if (published.length && published.every(Boolean)) {
+      await updateSession(session.id, { status: "published" }).catch(() => undefined);
+    }
+  }
+
+  revalidatePath("/publishing/articles");
+  redirect(page + "?published=1&verified=" + (result.verified ? "1" : "0"));
 }

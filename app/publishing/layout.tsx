@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const SECTIONS = [
-  { href: "/publishing/research", label: "Research" },
+  { href: "/publishing", label: "AI Studio" },
   { href: "/publishing/articles", label: "Articles" },
   { href: "/publishing/media", label: "Media" },
   { href: "/publishing/seo", label: "SEO" },
@@ -33,9 +33,6 @@ export default async function PublishingLayout({ children }: { children: React.R
               {section.label}
             </Link>
           ))}
-          <Link href="/admin/articles/new" className="border border-navy bg-navy px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-navy-800">
-            New article manually
-          </Link>
         </nav>
       </div>
       {children}
