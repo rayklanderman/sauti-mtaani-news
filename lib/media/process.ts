@@ -81,8 +81,7 @@ export async function processImage(buffer: Buffer): Promise<ProcessedImage> {
 
   const base = () =>
     sharp(buffer, { failOn: "error", limitInputPixels: 80_000_000 })
-      .rotate()
-      .withMetadata({ orientation: undefined });
+      .rotate();
 
   const heroBuffer = await base()
     .resize({ width: 1600, height: 2000, fit: "inside", withoutEnlargement: true })

@@ -177,7 +177,10 @@ export async function removePublicDerivatives(asset: MediaAsset): Promise<void> 
   }
 }
 
-export async function readMediaFile(storagePath: string): Promise<{ buffer: Buffer; contentType: string } | null> {
+export async function readMediaFile(
+  storagePath: string,
+  userClient?: Awaited<ReturnType<typeof createSupabaseServerClient>>
+): Promise<{ buffer: Buffer; contentType: string } | null> {
   const clean = storagePath.replace(/^\/+/, "");
   if (!clean || clean.includes("..")) return null;
 
@@ -195,26 +198,27 @@ export async function readMediaFile(storagePath: string): Promise<{ buffer: Buff
   if (!contentType) return null;
 
   if (resolveDataSource() === "supabase") {
-    const publicUrl = publicStorageUrl(clean);
-    if (publicUrl) {
-      try {
-        const response = await fetch(publicUrl, { cache: "no-store" });
-        if (response.ok) return { buffer: Buffer.from(await response.arrayBuffer()), contentType };
-      } catch {
-        // Fall through to the private bucket.
+    // Public derivatives: read only from the public bucket. A missing object
+    // or failed public read must not cause a second read from private storage.
+    if (!userClient) {
+      const publicUrl = publicStorageUrl(clean);
+      if (publicUrl) {
+        try {
+          const response = await fetch(publicUrl, { cache: "no-store" });
+          if (response.ok) return { buffer: Buffer.from(await response.arrayBuffer()), contentType };
+        } catch {
+          return null;
+        }
       }
-    }
-
-    if (supabaseAdminConfigured()) {
-      const { data, error } = await supabaseAdmin().storage.from(PRIVATE_BUCKET).download(clean);
-      if (!error && data) return { buffer: Buffer.from(await data.arrayBuffer()), contentType };
       return null;
     }
 
-    // Authenticated staff preview from the private bucket, constrained by RLS.
+    // Private originals and draft derivatives: read only through the requesting
+    // user's client so Storage row-level security enforces uploader/editor rules.
+    // Never probe the public bucket for private paths. Never fall back to the
+    // service role for private files.
     try {
-      const client = await createSupabaseServerClient();
-      const { data, error } = await client.storage.from(PRIVATE_BUCKET).download(clean);
+      const { data, error } = await userClient.storage.from(PRIVATE_BUCKET).download(clean);
       if (error || !data) return null;
       return { buffer: Buffer.from(await data.arrayBuffer()), contentType };
     } catch {
