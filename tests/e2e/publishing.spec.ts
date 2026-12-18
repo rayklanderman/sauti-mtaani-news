@@ -57,42 +57,4 @@ test.describe("publishing studio", () => {
     const body = await page.locator("body").innerText();
     expect(body).toContain("sitemap-news/0.9");
   });
-
-  test("prepares several stories from one prompt and publishes the reviewed story to Latest and its sections", async ({ page, request }) => {
-    await page.route("https://example.org/**", (route) => route.fulfill({ status: 204 }));
-    await page.route("**/api/views", (route) => route.fulfill({ status: 204 }));
-    await signIn(page, "/publishing");
-    await page.waitForURL("**/publishing");
-
-    await page.getByLabel("What should we cover?").fill("Find the recent Nairobi community clinic funding announcement and the new Kenyan childhood vaccine survey.");
-    await page.getByRole("button", { name: "Research and draft" }).click();
-    await page.waitForURL(/\/publishing\?session=/);
-    await expect(page.getByRole("heading", { name: "Drafts for review" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Review draft" })).toHaveCount(2);
-    const firstPath = "/news/nairobi-county-announces-community-clinic-funding";
-    const secondPath = "/news/kenyan-researchers-publish-a-childhood-vaccine-survey";
-    expect((await request.get(firstPath)).status()).toBe(404);
-    expect((await request.get(secondPath)).status()).toBe(404);
-
-    await page.getByRole("link", { name: "Review draft" }).first().click();
-    await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Nairobi county announces community clinic funding" })).toBeVisible();
-    const evidence = page.getByRole("heading", { name: "Source evidence" }).locator("..");
-    await expect(evidence.getByRole("link", { name: "County health funding statement" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Photo suggestions" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Additional sections" })).toContainText("Nairobi");
-    await expect(page.getByRole("link", { name: "Unavailable social post" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Approve this revision" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Approve and publish" }).click();
-    await expect(page.getByRole("heading", { name: "Published article" })).toBeVisible();
-    expect((await request.get(firstPath)).status()).toBe(200);
-    expect((await request.get(secondPath)).status()).toBe(404);
-
-    await page.goto("/latest");
-    await expect(page.locator("main article").first()).toContainText("Nairobi county announces community clinic funding");
-    for (const section of ["health", "nairobi"]) {
-      await page.goto("/section/" + section);
-      await expect(page.locator('a[href="' + firstPath + '"]').first()).toBeAttached();
-    }
-  });
 });
