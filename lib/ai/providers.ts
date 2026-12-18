@@ -193,3 +193,136 @@ export async function groqJson<T>(system: string, user: string): Promise<GroqRes
     throw new Error("Groq returned invalid JSON.");
   }
 }
+
+const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
+const FREE_ROUTER = "openrouter/free";
+const CATALOG_TTL_MS = 60 * 60 * 1000;
+
+interface OpenRouterModel {
+  id: string;
+  free: boolean;
+  structuredOutput: boolean;
+  vision: boolean;
+  toolCalling: boolean;
+}
+
+let openRouterCatalog: { fetchedAt: number; models: OpenRouterModel[] } | undefined;
+
+function isZeroPrice(value: unknown): boolean {
+  return value === 0 || (typeof value === "string" && value.trim() !== "" && Number(value) === 0);
+}
+
+export async function discoverOpenRouterModels(forceRefresh = false): Promise<OpenRouterModel[]> {
+  if (!forceRefresh && openRouterCatalog && Date.now() - openRouterCatalog.fetchedAt < CATALOG_TTL_MS) {
+    return openRouterCatalog.models;
+  }
+  const body = await fetchJson(OPENROUTER_BASE + "/models", { method: "GET" }, "OpenRouter model catalog");
+  if (!Array.isArray(body.data)) throw new Error("OpenRouter returned an invalid model catalog.");
+
+  const models = body.data.flatMap((entry: unknown) => {
+    const model = asRecord(entry);
+    const id = asString(model.id);
+    if (!id) return [];
+    const prices = asRecord(model.pricing);
+    const architecture = asRecord(model.architecture);
+    const parameters: unknown[] = Array.isArray(model.supported_parameters) ? model.supported_parameters : [];
+    const inputs: unknown[] = Array.isArray(architecture.input_modalities) ? architecture.input_modalities : [];
+    return [{
+      id,
+      free: isZeroPrice(prices.prompt) && isZeroPrice(prices.completion) && Object.values(prices).every(isZeroPrice),
+      structuredOutput: parameters.includes("response_format") || parameters.includes("structured_outputs"),
+      vision: inputs.includes("image"),
+      toolCalling: parameters.includes("tools"),
+    }];
+  });
+  openRouterCatalog = { fetchedAt: Date.now(), models };
+  return models;
+}
+
+export interface AiResult<T> extends GroqResult<T> {
+  model: string;
+  provider: "groq" | "openrouter";
+}
+
+async function openRouterJson<T>(system: string, user: string): Promise<AiResult<T>> {
+  const config = aiConfig();
+  if (!config.openrouterApiKey) throw new Error("OpenRouter is not configured.");
+  const model = config.openrouterModel;
+
+  if (config.openrouterFreeOnly && model !== FREE_ROUTER) {
+    const catalog = await discoverOpenRouterModels();
+    if (!catalog.some((entry) => entry.id === model && entry.free)) {
+      throw new Error("The configured OpenRouter model could not be verified as free.");
+    }
+  }
+
+  const body = await fetchJson(OPENROUTER_BASE + "/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + config.openrouterApiKey,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://news.sautimtaani.site",
+      "X-Title": "Sauti Mtaani News AI Publishing Studio",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+      max_tokens: 4096,
+      provider: {
+        require_parameters: true,
+        ...(config.openrouterFreeOnly ? { max_price: { prompt: 0, completion: 0, request: 0 } } : {}),
+      },
+    }),
+  }, "OpenRouter");
+
+  const choices = Array.isArray(body.choices) ? body.choices : [];
+  const content = asString(asRecord(asRecord(choices[0]).message).content);
+  if (!content) throw new Error("OpenRouter returned an empty response.");
+  const usage = asRecord(body.usage);
+  let data: T;
+  try {
+    data = JSON.parse(content) as T;
+  } catch {
+    throw new Error("OpenRouter returned invalid JSON.");
+  }
+  return {
+    data,
+    totalTokens: typeof usage.total_tokens === "number" ? usage.total_tokens : 0,
+    model: asString(body.model) ?? model,
+    provider: "openrouter",
+  };
+}
+
+export async function aiJson<T>(
+  system: string,
+  user: string,
+  options: { parse?: (value: unknown) => T } = {},
+): Promise<AiResult<T>> {
+  const config = aiConfig();
+  const candidates: ("groq" | "openrouter")[] = config.provider === "auto" ? [] : [config.provider];
+  if (config.provider === "auto") {
+    if (config.groqApiKey) candidates.push("groq");
+    if (config.openrouterApiKey) candidates.push("openrouter");
+  }
+
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      const result: AiResult<T> = candidate === "groq"
+        ? { ...(await groqJson<T>(system, user)), model: config.model, provider: "groq" }
+        : await openRouterJson<T>(system, user);
+      if (!options.parse) return result;
+
+      try {
+        return { ...result, data: options.parse(result.data) };
+      } catch {
+        throw new Error(candidate + " returned an invalid structured response.");
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("No AI provider is configured.");
+}

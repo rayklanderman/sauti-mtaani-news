@@ -8,9 +8,13 @@ export default async function StudioSettingsPage() {
   const tokens = await todayTokens().catch(() => 0);
   const rows: [string, string][] = [
     ["AI research enabled", status.enabled ? "Yes" : "No"],
-    ["Reasoning model (Groq)", status.model],
+    ["AI provider", status.provider],
+    ["Reasoning model", status.model],
+    ["OpenRouter model", status.openrouterModel],
+    ["OpenRouter free-only", status.openrouterFreeOnly ? "Yes" : "No"],
     ["Web research provider", status.searchProvider],
     ["Groq API key configured", status.hasGroqKey ? "Yes" : "No"],
+    ["OpenRouter API key configured", status.hasOpenRouterKey ? "Yes" : "No"],
     ["Firecrawl API key configured", status.hasFirecrawlKey ? "Yes" : "No"],
     ["Max searches per research job", String(status.limits.maxSearchesPerJob)],
     ["Max sources per job", String(status.limits.maxSourcesPerJob)],
