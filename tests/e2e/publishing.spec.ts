@@ -77,7 +77,8 @@ test.describe("publishing studio", () => {
     await page.getByRole("link", { name: "Review draft" }).first().click();
     await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Nairobi county announces community clinic funding" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "County health funding statement" })).toBeVisible();
+    const evidence = page.getByRole("heading", { name: "Source evidence" }).locator("..");
+    await expect(evidence.getByRole("link", { name: "County health funding statement" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Photo suggestions" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Additional sections" })).toContainText("Nairobi");
     await expect(page.getByRole("link", { name: "Unavailable social post" })).toHaveCount(0);
