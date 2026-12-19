@@ -252,7 +252,7 @@ export function ArticleForm({
 
           <div className="space-y-1 text-[12px]">
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="isFeatured" defaultChecked={article?.isFeatured ?? false} /> Lead story
+              <input type="checkbox" name="isFeatured" defaultChecked={article?.isFeatured ?? false} /> Featured in sections
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" name="isEditorsPick" defaultChecked={article?.isEditorsPick ?? false} /> Editor&apos;s pick

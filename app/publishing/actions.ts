@@ -157,11 +157,12 @@ export async function startResearchAction(formData: FormData) {
   const selection: AiSelection | undefined = provider === "groq" || provider === "openrouter" ? { provider, model: model || undefined } : undefined;
   if (instruction.length < 3 || instruction.length > 4000) redirect(studioPath(undefined, "Enter a topic, URL or publishing instruction."));
   const currentId = String(formData.get("sessionId") ?? "");
+  if (mode === "lead") redirect(studioPath(currentId, "The newest published article automatically leads the homepage."));
   let session: ResearchSession | null = null;
   let destination: string;
   try {
     if (mode === "publish" || mode === "schedule" || mode === "update") allowPublication(actor);
-    if (mode === "update" || mode === "media" || mode === "lead") {
+    if (mode === "update" || mode === "media") {
       const url = submittedLinks(instruction).map((value) => new URL(value))
         .find((entry) => entry.hostname === "news.sautimtaani.site" && /^\/news\/[^/]+$/.test(entry.pathname));
       const repo = await getRepository();
@@ -180,12 +181,6 @@ export async function startResearchAction(formData: FormData) {
       }
       if (!existing) {
         destination = studioPath(currentId, "Select one draft or include its public News article URL.");
-      } else if (mode === "lead") {
-        if (existing.status !== "published") throw new Error("Publish the selected story before setting it as the homepage lead.");
-        await repo.updateSettings({ homepageLeadSlug: existing.slug }, actor);
-        await repo.logAudit({ actorId: actor.id, actorEmail: actor.email, action: "publishing.homepage_lead", entityType: "article", entityId: existing.id, summary: "Editor selected a homepage lead", metadata: { instruction } });
-        revalidatePath("/");
-        destination = "/publishing/articles/" + existing.id;
       } else {
         destination = (mode === "update" ? "/admin/articles/" + existing.id + "/edit" : "/publishing/articles/" + existing.id + "#attach-photo");
       }

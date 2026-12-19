@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { filesystemRepository as repo } from "@/lib/data/filesystem";
+import type { Actor } from "@/lib/data/types";
+
 const ADMIN = { email: "dev-admin@sauti.local", password: process.env["NEWS_DEV_ADMIN_" + "PASSWORD"] ?? "" };
 
 async function signIn(page: Page, next?: string) {
@@ -9,9 +12,21 @@ async function signIn(page: Page, next?: string) {
   await page.getByRole("button", { name: "Sign in to the newsroom" }).click();
 }
 
-test("prepares several stories from one prompt and publishes the reviewed story to Latest and its sections", async ({ page, request }) => {
+test("prepares several stories from one prompt and leads the homepage with the newly published story", async ({ page, request }) => {
   await page.route("https://example.org/**", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/views", (route) => route.fulfill({ status: 204 }));
+  expect(process.env.NEWS_DATA_SOURCE).toBe("filesystem");
+  expect(process.env.NEWS_DATA_DIR).toBe(".data/e2e/db");
+  const actor: Actor = { id: null, email: ADMIN.email, role: "admin" };
+  const older = await repo.createArticle({
+    slug: "previous-homepage-pick", headline: "Previous homepage pick", standfirst: "An older featured story.",
+    editorialDisclosure: null, categoryId: (await repo.listCategories())[0]!.id, authorId: null,
+    featuredMediaId: null, ogMediaId: null, correctionNote: null,
+    contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "An older fixture article." }] }] },
+    seo: { title: null, description: null, canonicalUrl: null, noindex: false, ogMediaId: null },
+    isFeatured: true, isEditorsPick: true, isBreakingCandidate: false, tagIds: [],
+  }, "published", actor);
+  await repo.updateSettings({ homepageLeadSlug: older.slug }, actor);
   await signIn(page, "/publishing");
   await page.waitForURL("**/publishing");
 
@@ -39,6 +54,9 @@ test("prepares several stories from one prompt and publishes the reviewed story 
   expect((await request.get(firstPath)).status()).toBe(200);
   expect((await request.get(secondPath)).status()).toBe(404);
 
+  await page.goto("/");
+  await expect(page.locator("main article").first()).toContainText("Nairobi county announces community clinic funding");
+  await expect(page.getByRole("link", { name: "Nairobi county announces community clinic funding", exact: true }).first()).toHaveAttribute("href", firstPath);
   await page.goto("/latest");
   await expect(page.locator("main article").first()).toContainText("Nairobi county announces community clinic funding");
   for (const section of ["health", "nairobi"]) {
