@@ -54,6 +54,22 @@ test("prepares several stories from one prompt and leads the homepage with the n
   expect((await request.get(firstPath)).status()).toBe(200);
   expect((await request.get(secondPath)).status()).toBe(404);
 
+  await page.goto(firstPath);
+  const share = page.getByRole("group", { name: "Share article" });
+  for (const [name, host, parameter] of [
+    ["WhatsApp", "wa.me", "text"], ["Facebook", "www.facebook.com", "u"], ["X", "twitter.com", "url"],
+  ] as const) {
+    const link = share.getByRole("link", { name: "Share on " + name });
+    const destination = new URL((await link.getAttribute("href"))!);
+    expect(destination.hostname).toBe(host);
+    expect(destination.searchParams.get(parameter)).toContain(new URL(firstPath, page.url()).href);
+    const mark = link.locator("img");
+    await expect(mark).toHaveAttribute("src", "/brand/social/" + name.toLowerCase() + ".png");
+    await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  }
+  await expect(share.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(share.getByRole("button", { name: "Print" })).toBeVisible();
+
   await page.goto("/");
   await expect(page.locator("main article").first()).toContainText("Nairobi county announces community clinic funding");
   await expect(page.getByRole("link", { name: "Nairobi county announces community clinic funding", exact: true }).first()).toHaveAttribute("href", firstPath);
