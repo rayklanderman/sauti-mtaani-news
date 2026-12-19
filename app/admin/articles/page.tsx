@@ -40,33 +40,33 @@ export default async function ArticlesPage({
       </form>
 
       <div className="min-w-0 border border-rule bg-white">
-        <table className="block w-full text-left text-[13px] sm:table">
-          <thead className="hidden bg-cream text-[10px] sm:table-header-group uppercase tracking-[0.1em] text-ink-muted">
-            <tr>
-              <th className="px-4 py-3">Headline</th>
-              <th className="px-4 py-3">Section</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Updated</th>
-              <th className="px-4 py-3" />
+        <table role="table" className="block w-full text-left text-[13px] sm:table">
+          <thead role="rowgroup" className="hidden bg-cream text-[10px] sm:table-header-group uppercase tracking-[0.1em] text-ink-muted">
+            <tr role="row">
+              <th role="columnheader" className="px-4 py-3">Headline</th>
+              <th role="columnheader" className="px-4 py-3">Section</th>
+              <th role="columnheader" className="px-4 py-3">Status</th>
+              <th role="columnheader" className="px-4 py-3">Updated</th>
+              <th role="columnheader" className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="block divide-y divide-rule sm:table-row-group">
+          <tbody role="rowgroup" className="block divide-y divide-rule sm:table-row-group">
             {result.items.map((article) => (
-              <tr key={article.id} className="grid grid-cols-2 gap-y-2 px-3 py-3 sm:table-row sm:p-0">
-                <td className="col-span-2 block min-w-0 break-words sm:table-cell sm:px-4 sm:py-3">
+              <tr role="row" key={article.id} className="grid grid-cols-2 gap-y-2 px-3 py-3 sm:table-row sm:p-0">
+                <td role="cell" className="col-span-2 block min-w-0 break-words sm:table-cell sm:px-4 sm:py-3">
                   <Link href={`/admin/articles/${article.id}/edit`} className="font-medium text-navy hover:text-orange-ink">{article.headline}</Link>
                   <p className="break-all text-[11px] text-ink-faint">/news/{article.slug}</p>
                 </td>
-                <td className="block min-w-0 break-words text-ink-muted sm:table-cell sm:px-4 sm:py-3"><span className="mr-1 font-medium sm:hidden">Section</span>{sectionById.get(article.categoryId) ?? "Uncategorised"}</td>
-                <td className="block sm:table-cell sm:px-4 sm:py-3">{STATUS_LABELS[article.status]}</td>
-                <td className="block text-ink-muted sm:table-cell sm:px-4 sm:py-3">{formatDateTime(article.updatedAt)}</td>
-                <td className="block text-right sm:table-cell sm:px-4 sm:py-3">
+                <td role="cell" className="block min-w-0 break-words text-ink-muted sm:table-cell sm:px-4 sm:py-3"><span className="mr-1 font-medium sm:hidden">Section{" "}</span>{sectionById.get(article.categoryId) ?? "Uncategorised"}</td>
+                <td role="cell" className="block sm:table-cell sm:px-4 sm:py-3">{STATUS_LABELS[article.status]}</td>
+                <td role="cell" className="block text-ink-muted sm:table-cell sm:px-4 sm:py-3">{formatDateTime(article.updatedAt)}</td>
+                <td role="cell" className="block text-right sm:table-cell sm:px-4 sm:py-3">
                   <Link href={`/admin/articles/${article.id}/edit`} className="text-[11px] font-semibold uppercase tracking-[0.1em] text-orange-ink">Edit</Link>
                 </td>
               </tr>
             ))}
             {!result.items.length && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-ink-muted">No articles match this filter.</td></tr>
+              <tr role="row"><td role="cell" colSpan={5} className="px-4 py-10 text-center text-ink-muted">No articles match this filter.</td></tr>
             )}
           </tbody>
         </table>

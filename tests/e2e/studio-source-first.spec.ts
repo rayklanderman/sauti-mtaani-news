@@ -37,7 +37,8 @@ test("mobile source links produce one reusable draft and explicit publication", 
   await expect(page.getByRole("link", { name: "Open public article" })).toBeVisible({ timeout: 45_000 });
 
   await page.goto("/admin/articles?q=Passaris");
-  await expect(page.getByRole("row", { name: /passaris seeks dialogue/i }).getByRole("cell", { name: /section nairobi/i })).toBeVisible();
+  const mobileRow = page.getByRole("row").filter({ hasText: "Passaris seeks dialogue for the Rono family" });
+  await expect(mobileRow.getByRole("cell").nth(1)).toHaveText(/Section\s+Nairobi/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
   const publicArticle = await request.get(fixturePath);
@@ -45,4 +46,11 @@ test("mobile source links produce one reusable draft and explicit publication", 
   const html = await publicArticle.text();
   expect(html).toContain("og:image");
   expect(html).toContain("NewsArticle");
+  expect(html).toContain("rel=\"canonical\"");
+  const shareImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+  expect(shareImage).toBeTruthy();
+  expect((await request.get(shareImage!)).headers()["content-type"]).toMatch(/^image\//);
+  for (const feed of ["/rss.xml", "/sitemap.xml"]) {
+    expect(await (await request.get(feed)).text()).toContain(fixturePath);
+  }
 });
