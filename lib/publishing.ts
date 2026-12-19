@@ -1,10 +1,20 @@
 import { revalidatePath } from "next/cache";
 
 import { getRepository, getScriptRepository } from "@/lib/data";
-import type { Actor } from "@/lib/data/types";
+import type { Actor, NewsRepository } from "@/lib/data/types";
 import { absoluteUrl } from "@/lib/site";
 import type { Article, ArticleView } from "@/lib/types";
 import { promoteMediaFiles, removePublicDerivatives } from "@/lib/media/storage";
+
+async function revalidatePublishedArticle(article: Article, repo: NewsRepository): Promise<void> {
+  for (const path of ["/news/" + article.slug, "/", "/latest", "/rss.xml", "/sitemap.xml", "/news-sitemap.xml"]) {
+    revalidatePath(path);
+  }
+  const sectionIds = new Set([article.categoryId, ...(article.secondaryCategoryIds ?? [])]);
+  for (const section of (await repo.listCategories()).filter(({ id }) => sectionIds.has(id))) {
+    revalidatePath("/section/" + section.slug);
+  }
+}
 
 export function collectMediaIds(article: Article | ArticleView): string[] {
   const ids = new Set<string>();
@@ -104,9 +114,7 @@ export async function publishDueArticles(): Promise<number> {
         metadata: {},
       });
 
-      revalidatePath(`/news/${updated.slug}`);
-      revalidatePath("/");
-      revalidatePath("/latest");
+      await revalidatePublishedArticle(updated, repo);
       published += 1;
     } catch (error) {
       console.error(`[scheduler] publication failed for ${article.id}`, error);
@@ -220,13 +228,7 @@ export async function publishArticleById(
     ...(opts.expectedApprovalHash ? { expectedUpdatedAt: article.updatedAt, note: "Reviewed and approved in the AI Publishing Studio" } : { note: "Published through the shared editorial service" }),
   });
 
-  revalidatePath(`/news/${published.slug}`);
-  revalidatePath("/");
-  revalidatePath("/latest");
-  const sectionIds = new Set([published.categoryId, ...(published.secondaryCategoryIds ?? [])]);
-  for (const section of (await repo.listCategories()).filter(({ id }) => sectionIds.has(id))) {
-    revalidatePath("/section/" + section.slug);
-  }
+  await revalidatePublishedArticle(published, repo);
 
   let verified = false;
   try {

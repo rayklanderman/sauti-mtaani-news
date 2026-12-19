@@ -20,6 +20,10 @@ test("mobile source links produce one reusable draft and explicit publication", 
   await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible({ timeout: 45_000 });
   const preview = page.url();
   expect((await request.get(fixturePath)).status()).toBe(404);
+  const feeds = ["/rss.xml", "/sitemap.xml", "/news-sitemap.xml"];
+  for (const feed of feeds) {
+    expect(await (await request.get(feed)).text()).not.toContain(fixturePath);
+  }
 
   await page.getByRole("link", { name: "Back to research" }).click();
   await expect(page.getByRole("region", { name: "Original sources" }).getByText("Public page retrieved")).toHaveCount(2);
@@ -50,7 +54,7 @@ test("mobile source links produce one reusable draft and explicit publication", 
   const shareImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
   expect(shareImage).toBeTruthy();
   expect((await request.get(shareImage!)).headers()["content-type"]).toMatch(/^image\//);
-  for (const feed of ["/rss.xml", "/sitemap.xml"]) {
-    expect(await (await request.get(feed)).text()).toContain(fixturePath);
+  for (const feed of feeds) {
+    await expect.poll(async () => (await request.get(feed)).text(), { message: feed + " lists the published story" }).toContain(fixturePath);
   }
 });
