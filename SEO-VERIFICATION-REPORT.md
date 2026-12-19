@@ -5,7 +5,7 @@
 - Worktree path: `D:/STUDENT/sauti-mtaani-news-seo`
 - Branch: `seo/news-technical-seo-local`
 - Base SHA: `f962392` (release/news-source-first)
-- Final SHA: `8d4414b` plus the SEO commits below
+- Final SHA: `ee7bf6c` plus the SEO commits below
 - Working-tree state: clean at commit; all changes committed locally
 - Production, `main`, the main checkout, and the separate civic platform were NOT touched. No push, merge, PR, Vercel deploy, or remote Supabase access.
 
@@ -18,7 +18,9 @@
 | `/latest` (before) | 200 | Latest news | /latest | inherited | inherited | none | sitemap |
 | `/latest` (after) | 200 | Latest news + H1 | /latest | index/follow | branded fallback | — | sitemap |
 | `/latest?page=2` (after) | 200 | Latest news — page 2 | /latest?page=2 | index/follow | — | — | sitemap |
-| `/section/development` | 200 | section name | /section/development | index/follow | branded fallback | BreadcrumbList on articles | sitemap |
+| `/section/development` | 200 | section name (+ page N) | /section/development (+ ?page=N) | index/follow (empty archives noindex) | branded fallback | BreadcrumbList on articles | sitemap (populated only) |
+| `/tag/affordable-housing` | 200 | tag name (+ page N) | /tag/slug (+ ?page=N) | index/follow (empty archives noindex) | branded fallback | — | sitemap (populated only) |
+| `/author/editorial-desk` | 200 | author name (+ page N) | /author/slug (+ ?page=N) | index/follow (empty archives noindex) | branded fallback | — | sitemap (populated only) |
 | `/news/[slug]` | 200 | headline | self or editor override | index/follow (or noindex) | og/jpg 1200×630 | NewsArticle + BreadcrumbList | sitemap |
 | `/news-sitemap.xml` | 200 | — | — | — | — | — | `en` language, 2-day window |
 | `/sitemap.xml` | 200 | — | — | — | — | — | noindex/drafts excluded, deduped |
@@ -43,8 +45,8 @@ All values confirmed by inspecting built server output and local fixtures; `loca
 
 ### H1 and navigation
 - Homepage and Latest now render a server-side H1. Real navigation links preserved in server-rendered HTML.
-- Pagination on `/latest`, `/section/[slug]` (tag/author use 24 with no next page — preserved as-is per existing architecture; `/latest` and sections use the existing crawlable Pagination control).
-- Valid page beyond result set returns a genuine 404 on `/latest`.
+- Pagination on `/latest`, `/section/[slug]`, `/tag/[slug]` and `/author/[slug]` using the existing crawlable Pagination control. Each page after page 1 has a self-canonical with `?page=N` and matching sharing URL. `?page=1`, invalid, repeated and very large inputs normalise predictably; a valid page number beyond the result set returns a genuine 404.
+- Empty active sections/topics/authors remain navigable but are noindex and excluded from the general sitemap until they have published articles.
 
 ### Structured data
 - Homepage: `WebSite` entity named Sauti Mtaani News with canonical homepage URL and `NewsMediaOrganization` publisher.
@@ -52,7 +54,7 @@ All values confirmed by inspecting built server output and local fixtures; `loca
 - JSON-LD blocks validate (parseable, safe HTML escaping, no duplicate entities).
 
 ### Sitemaps and feeds
-- `/sitemap.xml`: absolute URLs for public indexable canonical articles/templates; excludes drafts, scheduled/future, archived, noindex, errors, duplicates, private routes; deduped; deterministic order by `updatedAt`; paginates all repository pages so the API row limit cannot truncate; real `lastModified`; no cosmetic priority/changefreq.
+- `/sitemap.xml`: absolute URLs for public indexable canonical articles/templates; excludes drafts, scheduled/future, archived, noindex, errors, duplicates, private routes; empty author/tag/section archives omitted until populated; deduped; deterministic order by `updatedAt`; paginates all repository pages so the API row limit cannot truncate; real `lastModified`; no cosmetic priority/changefreq.
 - `/news-sitemap.xml`: Google News namespace, real publisher name, `en` language, eligible articles in preceding two days, eligibility before truncation, paginates all pages, 1,000-entry cap, valid XML when zero fresh articles, upstream failure returns 500 (not a misleading empty sitemap).
 - `/rss.xml`: `en` language, stable permaLink GUIDs, canonical published URLs, original publication dates, section names, sorted items, XML escaping, enclosure only where public media URL/type/length accurate.
 
@@ -64,7 +66,7 @@ All values confirmed by inspecting built server output and local fixtures; `loca
 - `npm ci` — dependencies installed (next@16.5.2, eslint-config-next@16.5.2 preserved)
 - `npm run typecheck` — `tsc --noEmit` passed
 - `npm run lint` — 0 errors (4 pre-existing warnings unrelated to this change)
-- `npm test` — 72 tests passed across 13 files, including 8 new canonical-URL tests
+- `npm test` — 80 tests passed across 14 files, including 8 new canonical-URL tests
 - `npm run build` — Next.js 16.5.2 production build succeeded; all 35 routes generated
 - Local fixture mode: `NEWS_DATA_SOURCE=filesystem`; `NEXT_PUBLIC_SITE_URL=http://localhost:3101`
 - Browser/e2e: Playwright config targets `localhost:3101`; production-build smoke run not executed in this session (infrastructure), marked as outstanding below.
@@ -82,6 +84,4 @@ Production operations remain pending owner review and approval.
 
 - Playwright production-build e2e suite (`PLAYWRIGHT_PRODUCTION_BUILD=1`) not yet run against the built server; browser screenshots and mobile/lab performance evidence not captured.
 - Field Core Web Vitals (CrUX/Search Console) not measured; only local build passed.
-- Tag (`/tag/[slug]`) and author (`/author/[slug]`) archives fetch 24 stories with no pagination — preserved from existing architecture; flagged for owner decision.
-- Empty author/tag/section archives: noindex-until-populated rule not yet implemented in sitemap routing; documented as a decision for the owner.
 - Local RLS integration check against an actual Supabase instance not performed (no local Supabase available); role enforcement verified by code review and mocked repository behaviour only.

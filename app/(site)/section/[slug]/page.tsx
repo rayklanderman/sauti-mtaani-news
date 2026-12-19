@@ -7,6 +7,7 @@ import { EmptyState, Pagination } from "@/components/ui";
 import { CivicBand } from "@/components/site/civic-band";
 import { getRepository } from "@/lib/data";
 import { parsePageParam } from "@/lib/utils";
+import { canonicalUrl, absoluteUrl } from "@/lib/site";
 
 const PER_PAGE = 12;
 
@@ -15,15 +16,30 @@ type Props = {
   searchParams: Promise<{ page?: string }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = parsePageParam(pageParam);
   const category = await (await getRepository()).getCategoryBySlug(slug);
   if (!category) return { title: "Section not found", robots: { index: false } };
+
+  const hasArticles = (await repoListCount(slug)).length > 0;
+  const indexable = hasArticles && page <= 1;
   return {
-    title: category.seoTitle ?? category.name,
+    title: page > 1 ? `${category.name} — page ${page}` : (category.seoTitle ?? category.name),
     description: category.seoDescription ?? category.description ?? undefined,
-    alternates: { canonical: `/section/${category.slug}` },
+    alternates: { canonical: canonicalUrl(page > 1 ? `/section/${category.slug}?page=${page}` : `/section/${category.slug}`) },
+    openGraph: {
+      url: absoluteUrl(page > 1 ? `/section/${category.slug}?page=${page}` : `/section/${category.slug}`),
+    },
+    ...(!indexable ? { robots: { index: false, follow: false } } : {}),
   };
+}
+
+async function repoListCount(categorySlug: string) {
+  const repo = await getRepository();
+  const { items } = await repo.listPublishedArticles({ categorySlug, perPage: 1, page: 1 });
+  return items;
 }
 
 export default async function SectionPage({ params, searchParams }: Props) {
