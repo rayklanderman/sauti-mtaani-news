@@ -18,6 +18,12 @@ test("mobile source links produce one reusable draft and explicit publication", 
   await expect(page.getByRole("list", { name: "Submitted source links" }).getByRole("listitem")).toHaveCount(2);
   await page.getByRole("button", { name: "Research and draft" }).click();
   await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible({ timeout: 45_000 });
+  const sourcePhotos = page.getByRole("heading", { name: "Photographs from the original source" }).locator("..");
+  await expect(sourcePhotos.getByRole("img")).toHaveCount(1);
+  await expect(sourcePhotos.getByRole("img")).toHaveAttribute("src", "https://pbs.twimg.com/media/ronofixture.jpg");
+  await expect(page.getByText("Clinic announcement photography")).toHaveCount(0);
+  await page.getByRole("button", { name: "Rewrite from supplied sources" }).click();
+  await expect(page.getByRole("heading", { name: "Source fixture: Passaris seeks dialogue for the Rono family" })).toBeVisible();
   const preview = page.url();
   expect((await request.get(fixturePath)).status()).toBe(404);
   const feeds = ["/rss.xml", "/sitemap.xml", "/news-sitemap.xml"];

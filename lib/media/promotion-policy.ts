@@ -24,8 +24,8 @@ export interface PromotableMedia {
  * paths must belong to this asset, keys must be known derivatives, originals
  * can never be disguised, and rights must have been cleared.
  */
-export function assertPromotable(asset: PromotableMedia): void {
-  if (!PUBLISHABLE_RIGHTS.includes(asset.rights)) {
+export function assertPromotable(asset: PromotableMedia, scopedEditorialUse = false): void {
+  if (!PUBLISHABLE_RIGHTS.includes(asset.rights) && !(asset.rights === "fair-dealing" && scopedEditorialUse)) {
     throw new PromotionError(`Media is not cleared for publication (rights: ${asset.rights}).`);
   }
 

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { publishApprovedAction } from "@/app/publishing/actions";
-import { attachStudioPhotoAction } from "@/app/publishing/media-actions";
+import { attachStudioPhotoAction, editStudioFollowUpAction } from "@/app/publishing/media-actions";
 import { ArticleContent } from "@/components/editorial/article-content";
 import { NewsImage } from "@/components/editorial/news-image";
 import { approvalHash, BLOCKING_CLAIM_STATES, isVerificationState, validateArticleSeo } from "@/lib/ai/editorial";
+import { coveragePhotoIds, isEarlierCoverageParagraph } from "@/lib/ai/related-coverage";
+import { sourceIdentity } from "@/lib/ai/source-first";
 import { findSessionByArticle } from "@/lib/ai/store";
 import { requireActor } from "@/lib/auth/session";
 import { mediaUrl } from "@/lib/content/media-url";
@@ -26,8 +28,9 @@ function MediaDecision({ credit, alt, caption }: { credit?: string | null; alt?:
         <option value="licensed">Permission or licence</option>
         <option value="cc-by">Creative Commons Attribution</option>
         <option value="public-domain">Public domain</option>
+        <option value="fair-dealing">Fair dealing for this article</option>
       </select></label>
-      <label>Permission or licence details<input name="rightsBasis" required minLength={5} maxLength={800} className="input block w-full" /></label>
+      <label>Editorial-use basis<input name="rightsBasis" required minLength={5} maxLength={800} className="input block w-full" /></label>
       <label>Use as<select name="placement" className="select block w-full"><option value="featured">Featured and sharing photo</option><option value="body">Photo in the article</option></select></label>
       <button type="submit" className="btn btn-primary">Approve and attach photo</button>
     </div>
@@ -69,7 +72,15 @@ export default async function StudioArticleReviewPage({
   const unresolved = story?.claims.filter((claim) => (
     !isVerificationState(claim.status) || BLOCKING_CLAIM_STATES.includes(claim.status)
   )) ?? [];
-  const candidates = story?.images.map((candidate, index) => ({ ...candidate, index })).filter((candidate) => candidate.kind === "web").slice(0, 6) ?? [];
+  const originals = report?.submitted ?? [];
+  const originalIds = new Set(originals.map(({ url }) => sourceIdentity(url)));
+  const candidates = story?.images.map((candidate, index) => ({ ...candidate, index })).filter((candidate) => candidate.kind === "web"
+    && (!originalIds.size || candidate.fromSubmittedSource || Boolean(candidate.pageUrl && originalIds.has(sourceIdentity(candidate.pageUrl))))).slice(0, 6) ?? [];
+  const candidateEarlier = story?.coverage.slug ? await repo.getPublishedArticleBySlug(story.coverage.slug) : null;
+  const earlier = candidateEarlier?.id === article.id ? null : candidateEarlier;
+  const earlierPhotos = earlier ? (await Promise.all(coveragePhotoIds(earlier).map((mediaId) => repo.getMedia(mediaId))))
+    .filter((photo): photo is NonNullable<typeof photo> => Boolean(photo?.isPublic && ["owned", "licensed", "cc-by", "public-domain", "fair-dealing"].includes(photo.rights))) : [];
+  const hasEarlierLink = (article.contentJson.content ?? []).some(isEarlierCoverageParagraph);
   const heroSrc = mediaUrl(featured, "hero");
   const findings = validateArticleSeo({ headline: article.headline, seo: article.seo, featuredMedia: featured, ogMedia: og });
   const blockers = [...validation.blocking, ...findings.filter((finding) => finding.level === "blocking").map((finding) => finding.message)];
@@ -151,16 +162,62 @@ export default async function StudioArticleReviewPage({
             </section>
           )}
 
+          {canApprove && !published && originals.length > 0 && (
+            <section className="space-y-2 border border-rule bg-white p-4">
+              <h2 className="font-serif text-xl text-navy">Original post</h2>
+              {originals.map((source) => <p key={source.originalUrl} className="text-[13px]"><a className="underline" href={source.attachmentPage ?? source.url} target="_blank" rel="noopener noreferrer">{source.attachmentPage ? "Open attached photograph on the source" : "Open the original source"}</a></p>)}
+              {!candidates.length && <p className="text-[13px] text-ink-muted">A usable photo has yet to be retrieved from the original source.</p>}
+              <form action={editStudioFollowUpAction} className="flex flex-wrap gap-2">
+                <input type="hidden" name="articleId" value={id} />
+                <button type="submit" name="operation" value="refresh-photos" className="btn btn-ghost">Find source photos</button>
+                <button type="submit" name="operation" value="rewrite" className="btn btn-ghost">Rewrite from supplied sources</button>
+              </form>
+            </section>
+          )}
+
+          {earlier && (
+            <section className="space-y-2 border border-rule bg-white p-4">
+              <h2 className="font-serif text-xl text-navy">Earlier coverage</h2>
+              <Link href={"/news/" + earlier.slug} target="_blank" className="block text-[13px] underline">{earlier.headline}</Link>
+              {canApprove && !published && (
+                <form action={editStudioFollowUpAction}>
+                  <input type="hidden" name="articleId" value={id} />
+                  <button name="operation" value={hasEarlierLink ? "remove-earlier" : "add-earlier"} className="btn btn-ghost" type="submit">
+                    {hasEarlierLink ? "Remove earlier article link" : "Link earlier article"}
+                  </button>
+                </form>
+              )}
+              {earlierPhotos.length > 0 && canApprove && !published && (
+                <details className="border-t border-rule pt-2">
+                  <summary className="cursor-pointer font-semibold text-navy">Photographs from earlier coverage</summary>
+                  {earlierPhotos.map((photo) => (
+                    <figure className="mt-3 space-y-2 border border-rule p-2" key={photo.id}>
+                      <NewsImage src={mediaUrl(photo, "thumb") ?? mediaUrl(photo, "hero") ?? ""} alt={photo.altText} width={photo.width} height={photo.height} className="aspect-[4/3] w-full" />
+                      <figcaption className="text-[12px]">{photo.caption ?? photo.altText}{photo.credit ? " · " + photo.credit : ""}</figcaption>
+                      <form action={attachStudioPhotoAction} className="space-y-2">
+                        <input type="hidden" name="articleId" value={id} />
+                        <input type="hidden" name="reusePhotoId" value={photo.id} />
+                        {photo.rights === "fair-dealing" && <label className="block text-[12px]">Editorial-use basis for this article<input className="input block w-full" name="rightsBasis" required minLength={5} maxLength={800} /></label>}
+                        <label className="block text-[12px]">Use as<select name="placement" className="select block w-full"><option value="featured">Featured and sharing photo</option><option value="body">Photo in the article</option></select></label>
+                        <button type="submit" className="btn btn-ghost">Reuse this photo</button>
+                      </form>
+                    </figure>
+                  ))}
+                </details>
+              )}
+            </section>
+          )}
+
           {candidates.length > 0 && (
             <section className="border border-rule bg-white p-4">
-              <h2 className="font-serif text-xl text-navy">Photo suggestions</h2>
+              <h2 className="font-serif text-xl text-navy">{originals.length ? "Photographs from the original source" : "Photo suggestions"}</h2>
               <p className="mt-1 text-[12px] text-ink-muted">Open the source to check the photo, caption and publication rights before choosing it.</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {candidates.map((candidate) => (
                   <figure key={candidate.imageUrl} className="min-w-0 border border-rule">
                     {candidate.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={candidate.imageUrl} alt={candidate.title ?? "Photo candidate"} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-cover" />
+                      <img src={candidate.imageUrl} alt={candidate.title ?? "Photo candidate"} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-contain" />
                     )}
                     <figcaption className="p-2 text-[11px] leading-4 text-ink-muted">
                       {candidate.pageUrl ? <a href={candidate.pageUrl} target="_blank" rel="noopener noreferrer" className="underline">{candidate.title ?? "Photo source"}</a> : (candidate.title ?? "Photo candidate")}
@@ -188,6 +245,7 @@ export default async function StudioArticleReviewPage({
               <form action={attachStudioPhotoAction} className="mt-3 min-w-0">
                 <input type="hidden" name="articleId" value={id} />
                 <label className="block text-[12px]">Photograph<input type="file" required name="photoFile" accept="image/jpeg,image/png,image/webp,image/avif" className="block max-w-full" /></label>
+                <label className="block text-[12px]">Original source URL<input type="url" name="imageSource" defaultValue={originals[0]?.url ?? ""} className="input block w-full" /></label>
                 <MediaDecision />
               </form>
             </details>

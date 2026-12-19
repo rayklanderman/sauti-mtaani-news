@@ -1056,9 +1056,11 @@ async function getAnalytics(): Promise<ViewStats> {
   };
 }
 
-async function listAudit(limit = 100): Promise<AuditEntry[]> {
-  return readStore()
-    .audit.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+async function listAudit(limit = 100, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]> {
+  return readStore().audit.filter((entry) => !photoDecision || (
+    entry.entityType === "article" && entry.entityId === photoDecision.articleId && entry.action === "publishing.source_photo_approved"
+    && entry.metadata.mediaId === photoDecision.mediaId && entry.metadata.rights === "fair-dealing"
+  )).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
 }
 

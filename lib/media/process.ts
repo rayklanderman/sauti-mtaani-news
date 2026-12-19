@@ -53,7 +53,7 @@ function extensionFor(mime: string): string {
   }
 }
 
-export async function processImage(buffer: Buffer): Promise<ProcessedImage> {
+export async function processImage(buffer: Buffer, preserveSharingFrame = false): Promise<ProcessedImage> {
   if (buffer.length === 0) throw new ImageValidationError("The uploaded file is empty.");
   if (buffer.length > MAX_UPLOAD_BYTES) {
     throw new ImageValidationError("Images must be 25 MB or smaller.");
@@ -96,7 +96,8 @@ export async function processImage(buffer: Buffer): Promise<ProcessedImage> {
     .webp({ quality: 74 })
     .toBuffer();
   const ogBuffer = await base()
-    .resize({ width: 1200, height: 630, fit: "cover", position: "attention", withoutEnlargement: false })
+    .resize({ width: 1200, height: 630, fit: preserveSharingFrame ? "contain" : "cover",
+      position: preserveSharingFrame ? "centre" : "attention", background: "#111827", withoutEnlargement: false })
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
   const avifBuffer = await base()

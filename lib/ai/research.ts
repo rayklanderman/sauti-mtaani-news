@@ -49,7 +49,7 @@ export async function runResearch(actor: Actor, instruction: string, days: numbe
     await updateSession(session.id, { status: "retrieving-sources", error: null });
     const submitted = await Promise.all(links.map(async (url, index) => {
       const prior = checkpoint?.submitted?.find((source) => source.originalUrl === url);
-      if (prior && prior.retrieval !== "unavailable" && !(index === 0 && options.sourceText)) return prior;
+      if (prior && prior.retrieval !== "unavailable" && (prior.platform !== "x" || prior.photos?.length) && !(index === 0 && options.sourceText)) return prior;
       return retrieveSubmittedSource(url, index === 0 ? options.sourceText : undefined, deadline);
     }));
     const inlineText = options.sourceText?.trim();
@@ -190,7 +190,11 @@ export async function runResearch(actor: Actor, instruction: string, days: numbe
           coverage = { status: classifyCoverage(similarity, hasNewDevelopment), articleId: existing.id, slug: existing.slug, similarity };
         }
         const related = recent.find(({ slug }) => slug === raw.relatedSlug);
-        if (related) coverage = { status: "potential-duplicate", articleId: related.id, slug: related.slug, similarity: coverage.similarity };
+        if (related) {
+          const relatedDate = Date.parse(related.publishedAt ?? "");
+          const newerStatement = submitted.some((source) => Date.parse(source.publishedAt ?? "") > relatedDate);
+          coverage = { status: newerStatement ? "new-developments" : "potential-duplicate", articleId: related.id, slug: related.slug, similarity: coverage.similarity };
+        }
         const { category, secondaryCategoryIds } = storySections(sections, raw.categorySlug ?? null, raw.secondaryCategorySlugs ?? []);
         stories.push({
           id: randomUUID(), headline, summary: raw.summary ?? "", eventDate: raw.eventDate ?? null, publicInterest: raw.publicInterest ?? "",
@@ -206,10 +210,11 @@ export async function runResearch(actor: Actor, instruction: string, days: numbe
     const remainingImages = config.maxImagesPerJob;
     await Promise.all(imageStories.map(async (story, index) => {
       const imageLimit = Math.floor(remainingImages / imageStories.length) + (index < remainingImages % imageStories.length ? 1 : 0);
-      const sourceImages = [...submitted, ...retrievedHits].filter((hit) => story.sourceUrls.includes(hit.url))
+      const storySources = new Set(story.sourceUrls.map(sourceIdentity));
+      const sourceImages = (links.length ? submitted : retrievedHits).filter((hit) => storySources.has(sourceIdentity(hit.url)))
         .flatMap((hit) => hit.photos?.length ? hit.photos : hit.photoUrl ? [{ imageUrl: hit.photoUrl, pageUrl: hit.url, title: hit.title, width: null, height: null }] : []);
-      usage.images += 1;
-      const discovered = await firecrawlImages([story.headline, story.eventDate, "event photograph"].filter(Boolean).join(" "), imageLimit, days).catch(() => []);
+      if (!links.length) usage.images += 1;
+      const discovered = links.length ? [] : await firecrawlImages([story.headline, story.eventDate, "event photograph"].filter(Boolean).join(" "), imageLimit, days).catch(() => []);
       const seen = new Set<string>();
       const candidates = [...sourceImages, ...discovered].filter((image) => {
         const label = (image.title ?? "") + " " + image.imageUrl;
@@ -219,13 +224,13 @@ export async function runResearch(actor: Actor, instruction: string, days: numbe
         return true;
       }).slice(0, imageLimit);
       story.images = candidates.map((image) => ({
-        ...image, kind: "web", mediaId: null, rights: "unknown", rightsNote: "Confirm the source, credit and permission before using this photo.",
+        ...image, kind: "web", fromSubmittedSource: links.length > 0, mediaId: null, rights: "unknown", rightsNote: "Confirm the source, credit and permission before using this photo.",
       }));
       const library = await repo.listMedia({ q: story.headline.split(/\s+/).slice(0, 2).join(" "), perPage: 5 }).catch(() => null);
       for (const media of library?.items ?? []) {
         const title = media.caption ?? media.altText;
         const fromSource = media.sourceUrl && story.sourceUrls.some((url) => normalizeUrl(url) === normalizeUrl(media.sourceUrl!));
-        if (!fromSource && (headlineSimilarity(story.headline, title) < 0.35 || (story.eventDate && story.eventDate !== media.eventDate))) continue;
+        if (!fromSource && (links.length || headlineSimilarity(story.headline, title) < 0.35 || (story.eventDate && story.eventDate !== media.eventDate))) continue;
         story.images.push({
           kind: "library", imageUrl: null, pageUrl: media.sourceUrl, title, mediaId: media.id,
           rights: media.rights, rightsNote: media.rightsNote, width: media.width, height: media.height,

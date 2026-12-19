@@ -117,7 +117,7 @@ export const mediaMetaSchema = z.object({
     .max(2048)
     .refine((value) => value === "" || /^https?:\/\//i.test(value), "Source links must be absolute URLs.")
     .transform((value) => (value ? value : null)),
-  rights: z.enum(["owned", "licensed", "cc-by", "public-domain", "third-party", "unknown"]),
+  rights: z.enum(["owned", "licensed", "cc-by", "public-domain", "fair-dealing", "third-party", "unknown"]),
   rightsNote: optionalText(1000),
   eventDate: z
     .string()

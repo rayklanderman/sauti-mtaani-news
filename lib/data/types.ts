@@ -190,7 +190,7 @@ export interface NewsRepository {
 
   updateSettings(patch: Partial<SiteSettings>, actor: Actor): Promise<SiteSettings>;
   getAnalytics(): Promise<ViewStats>;
-  listAudit(limit?: number): Promise<AuditEntry[]>;
+  listAudit(limit?: number, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]>;
   listEditorRoles(): Promise<(Actor & { displayName: string; isActive: boolean })[]>;
   upsertEditorRole(userId: string, role: EditorRole, displayName: string, actor: Actor): Promise<void>;
   removeEditorRole(userId: string, actor: Actor): Promise<void>;

@@ -101,14 +101,9 @@ export async function storeProcessedImage(id: string, processed: ProcessedImage)
  * This is the ONLY path that can create public media. Originals are never
  * copied. Called exclusively by the publication workflow (service role).
  */
-export async function promoteMediaFiles(asset: MediaAsset): Promise<MediaAsset["variants"]> {
-  assertPromotable(asset);
+export async function promoteMediaFiles(asset: MediaAsset, scopedEditorialUse = false): Promise<MediaAsset["variants"]> {
+  assertPromotable(asset, scopedEditorialUse);
 
-  if (!["owned", "licensed", "cc-by", "public-domain"].includes(asset.rights)) {
-    throw new Error(
-      `Media ${asset.id} is not cleared for publication (rights: ${asset.rights}). Record the licence or permission first.`,
-    );
-  }
   if (!asset.storagePath.startsWith(`${asset.id}/original.`)) {
     throw new Error(`Media ${asset.id} has an invalid private storage identity.`);
   }

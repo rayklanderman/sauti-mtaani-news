@@ -22,6 +22,7 @@ export interface Claim {
 
 export interface ImageCandidate {
   kind: "web" | "library";
+  fromSubmittedSource?: boolean;
   imageUrl: string | null;
   pageUrl: string | null;
   title: string | null;

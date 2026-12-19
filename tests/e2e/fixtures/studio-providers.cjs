@@ -45,6 +45,10 @@ globalThis.fetch = async (input, init) => {
   if (url.hostname === "www.facebook.com" && url.pathname.startsWith("/share/")) {
     return new Response(null, { status: 302, headers: { Location: fbPost } });
   }
+  if (url.hostname === "publish.x.com" && url.searchParams.get("url") === xPost) {
+    return Response.json({ author_name: "Fixture author", html: '<blockquote><p>' + fixtureSource
+      + ' <a href="https://t.co/fixture">pic.twitter.com/fixture</a></p></blockquote>' });
+  }
   if (url.hostname === "www.facebook.com" || url.hostname === "publish.x.com" || url.hostname === "graph.facebook.com") {
     return new Response(null, { status: 404 });
   }
@@ -57,6 +61,9 @@ globalThis.fetch = async (input, init) => {
   const body = JSON.parse(String(init?.body ?? "{}"));
   if (url.hostname === "api.firecrawl.dev") {
     if (url.pathname === "/v2/scrape") {
+      if (body.url === "https://platform.twitter.com/embed/Tweet.html?id=2134159103110914327") {
+        return Response.json({ data: { imageDetails: [{ url: "https://pbs.twimg.com/media/ronofixture.jpg", alt: "Fixture portrait of Elias Rono" }] } });
+      }
       if (body.url === xPost || body.url === fbPost) {
         return Response.json({ data: { markdown: fixtureSource, metadata: { sourceURL: body.url, title: "Controlled public post fixture", author: "Fixture author" } } });
       }

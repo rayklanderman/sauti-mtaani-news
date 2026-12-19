@@ -1245,11 +1245,13 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     };
   }
 
-  async function listAudit(limit = 100): Promise<AuditEntry[]> {
-    const { data, error } = await client
-      .from("news_audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
+  async function listAudit(limit = 100, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]> {
+    let builder = client.from("news_audit_logs").select("*");
+    if (photoDecision) {
+      builder = builder.eq("entity_type", "article").eq("entity_id", photoDecision.articleId)
+        .eq("action", "publishing.source_photo_approved").contains("metadata", { mediaId: photoDecision.mediaId, rights: "fair-dealing" });
+    }
+    const { data, error } = await builder.order("created_at", { ascending: false })
       .limit(Math.min(500, limit));
     if (error) fail("audit.list", error);
     return (data ?? []).map((row: Row) => ({

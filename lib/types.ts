@@ -31,6 +31,7 @@ export type MediaRights =
   | "licensed"
   | "cc-by"
   | "public-domain"
+  | "fair-dealing"
   | "third-party"
   | "unknown";
 
@@ -39,6 +40,7 @@ export const MEDIA_RIGHTS: { value: MediaRights; label: string }[] = [
   { value: "licensed", label: "Licensed for editorial use" },
   { value: "cc-by", label: "Creative Commons attribution" },
   { value: "public-domain", label: "Public domain" },
+  { value: "fair-dealing", label: "Fair dealing with article-specific approval" },
   { value: "third-party", label: "Third-party — clearance required" },
   { value: "unknown", label: "Unverified" },
 ];

@@ -131,7 +131,20 @@ function readSearchHit(row: unknown): SearchHit | null {
       addPhoto(image.attr("data-src") ?? image.attr("src") ?? null, figure.find("figcaption").first().text().trim() || null,
         figure.find("[itemprop=copyrightHolder], .photo-credit, .credit").first().text().trim() || null, image.attr("alt"));
     });
+    if (new URL(url).hostname === "platform.twitter.com") {
+      $('img[src^="https://pbs.twimg.com/media/"], img[data-src^="https://pbs.twimg.com/media/"]').each((_, el) => {
+        const image = $(el);
+        addPhoto(image.attr("src") ?? image.attr("data-src") ?? null, null, null, image.attr("alt"));
+      });
+    }
     $('meta[property="og:image"]').each((_, el) => addPhoto($(el).attr("content") ?? null));
+  }
+  if (new URL(url).hostname === "platform.twitter.com") {
+    for (const raw of Array.isArray(hit.imageDetails) ? hit.imageDetails : []) {
+      const image = asRecord(raw);
+      addPhoto(asString(image.url), null, null, asString(image.alt));
+    }
+    for (const raw of Array.isArray(hit.images) ? hit.images : []) addPhoto(asString(raw));
   }
   addPhoto(photoUrl);
   return {
@@ -146,14 +159,17 @@ function readSearchHit(row: unknown): SearchHit | null {
   };
 }
 
-export async function firecrawlReadSource(raw: string, signal?: AbortSignal): Promise<SearchHit | null> {
+export async function firecrawlReadSource(raw: string, signal?: AbortSignal, renderEmbed = false): Promise<SearchHit | null> {
   const url = assertPublicUrl(raw).href;
   const key = aiConfig().firecrawlApiKey;
   if (!key) throw new Error("Firecrawl is not configured.");
   const body = await fetchJson("https://api.firecrawl.dev/v2/scrape", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ url, formats: ["markdown", "html"], onlyMainContent: true, timeout: 18_000 }),
+    body: JSON.stringify(renderEmbed ? {
+      url, formats: ["html", "images"], onlyMainContent: false, timeout: 18_000, timeoutBehavior: "return-partial",
+      waitFor: 'img[src^="https://pbs.twimg.com/media/"]',
+    } : { url, formats: ["markdown", "html"], onlyMainContent: true, timeout: 18_000 }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(24_000)]) : AbortSignal.timeout(24_000),
   }, "Firecrawl source retrieval");
   const page = asRecord(body.data);

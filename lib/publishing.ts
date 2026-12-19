@@ -36,7 +36,7 @@ export function collectMediaIds(article: Article | ArticleView): string[] {
  * writes are not atomic; derivatives are promoted before the article status
  * changes so a failure cannot expose an incomplete article.
  */
-export async function publishMediaAssets(ids: string[]): Promise<number> {
+export async function publishMediaAssets(ids: string[], articleId?: string): Promise<number> {
   if (!ids.length) return 0;
   const repo = getScriptRepository();
   let promoted = 0;
@@ -44,9 +44,11 @@ export async function publishMediaAssets(ids: string[]): Promise<number> {
   for (const id of ids) {
     const asset = await repo.getMedia(id);
     if (!asset) throw new Error(`Required media ${id} is missing.`);
+    const scopedUse = asset.rights === "fair-dealing" && Boolean(articleId && await approvedPhotographUse(repo, articleId, id));
+    if (asset.rights === "fair-dealing" && articleId && !scopedUse) throw new Error("Record an editorial-use decision for this article and photograph.");
     if (asset.isPublic) continue;
 
-    const variants = await promoteMediaFiles(asset);
+    const variants = await promoteMediaFiles(asset, scopedUse);
     await repo.setMediaVariants(id, variants);
     await repo.publishMedia([id]);
     promoted += 1;
@@ -93,7 +95,7 @@ export async function publishDueArticles(): Promise<number> {
 
   for (const article of due) {
     try {
-      await publishMediaAssets(collectMediaIds(article));
+      await publishMediaAssets(collectMediaIds(article), article.id);
 
       const updated = await repo.publishIfScheduled(
         article.id,
@@ -145,6 +147,11 @@ export interface PublishValidation {
   warnings: string[];
 }
 
+async function approvedPhotographUse(repo: NewsRepository, articleId: string, mediaId: string): Promise<boolean> {
+  const [decision] = await repo.listAudit(1, { articleId, mediaId });
+  return Boolean(decision && typeof decision.metadata.basis === "string" && decision.metadata.basis.trim().length >= 5);
+}
+
 export async function validateForPublication(article: Article): Promise<PublishValidation> {
   const blocking: string[] = [];
   const warnings: string[] = [];
@@ -170,7 +177,8 @@ export async function validateForPublication(article: Article): Promise<PublishV
       blocking.push(`Referenced media ${id} no longer exists.`);
       continue;
     }
-    if (!["owned", "licensed", "cc-by", "public-domain"].includes(media.rights)) {
+    if (!["owned", "licensed", "cc-by", "public-domain"].includes(media.rights)
+      && !(media.rights === "fair-dealing" && await approvedPhotographUse(repo, article.id, id))) {
       blocking.push(`"${media.altText}" is not cleared for publication (rights: ${media.rights}). Clear rights in Media first.`);
     }
     if (!media.storagePath.startsWith(`${media.id}/`)) blocking.push(`"${media.altText}" has an invalid storage path.`);
@@ -222,7 +230,7 @@ export async function publishArticleById(
     }
   }
 
-  await publishMediaAssets(collectMediaIds(article));
+  await publishMediaAssets(collectMediaIds(article), article.id);
   const published = await repo.setArticleStatus(article.id, "published", actor, {
     publishedAt: new Date().toISOString(),
     ...(opts.expectedApprovalHash ? { expectedUpdatedAt: article.updatedAt, note: "Reviewed and approved in the AI Publishing Studio" } : { note: "Published through the shared editorial service" }),

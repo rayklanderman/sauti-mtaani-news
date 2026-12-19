@@ -8,6 +8,7 @@ export type SourcePlatform = "x" | "facebook" | "instagram" | "youtube" | "pdf" 
 export interface SubmittedSource extends SearchHit {
   originalUrl: string;
   platform: SourcePlatform;
+  attachmentPage?: string | null;
   retrieval: "public-page" | "public-embed" | "public-metadata" | "editor-text" | "unavailable";
 }
 
@@ -105,7 +106,7 @@ function textOf(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-async function embedEvidence(url: URL, platform: SourcePlatform): Promise<Partial<SearchHit> | null> {
+async function embedEvidence(url: URL, platform: SourcePlatform): Promise<(Partial<SearchHit> & { attachmentPage?: string }) | null> {
   const endpoint = platform === "x" ? "https://publish.x.com/oembed"
     : platform === "facebook" ? "https://graph.facebook.com/v27.0/oembed_post"
       : platform === "instagram" ? "https://graph.facebook.com/v27.0/instagram_oembed"
@@ -120,6 +121,9 @@ async function embedEvidence(url: URL, platform: SourcePlatform): Promise<Partia
   if (raw.length > 300_000) return null;
   const data = JSON.parse(raw) as Record<string, unknown>;
   const $ = load(textOf(data.html) ?? "");
+  const photosLinked = platform === "x" && $("blockquote p a").toArray().some((node) => /^pic\.twitter\.com\/[a-z\d]+$/i.test($(node).text().trim())
+    && /^https:\/\/t\.co\/[a-z\d]+$/i.test($(node).attr("href") ?? ""));
+  if (photosLinked) $("blockquote p a").filter((_, node) => $(node).text().startsWith("pic.twitter.com/")).remove();
   const body = $("blockquote p").map((_, el) => $(el).text().trim()).get().filter(Boolean).join("\n");
   const author = textOf(data.author_name);
   const headline = textOf(data.title);
@@ -133,7 +137,7 @@ async function embedEvidence(url: URL, platform: SourcePlatform): Promise<Partia
       // Ignore an unusable thumbnail.
     }
   }
-  return { title: headline ?? author ?? url.href, author, markdown: platform === "youtube" ? null : body || null, publishedAt: date, photos };
+  return { title: headline ?? author ?? url.href, author, markdown: platform === "youtube" ? null : body || null, publishedAt: date, photos, ...(photosLinked ? { attachmentPage: url.href + "/photo/1" } : {}) };
 }
 
 async function facebookPublicMetadata(url: URL): Promise<Partial<SearchHit> | null> {
@@ -179,6 +183,17 @@ export async function retrieveSubmittedSource(originalUrl: string, pasted?: stri
     embedEvidence(canonical, platform).catch(() => null),
     platform === "facebook" ? facebookPublicMetadata(canonical).catch(() => null) : null,
   ]);
+  const xPostId = platform === "x" ? /^x:(\d+)$/.exec(sourceIdentity(canonical.href))?.[1] : undefined;
+  const knownPhotos = [...(page?.photos ?? []), ...(embed?.photos ?? []), ...(metadata?.photos ?? [])];
+  const xPhoto = ({ imageUrl }: ImageHit) => /^https:\/\/pbs\.twimg\.com\/media\//i.test(imageUrl);
+  const rendered = xPostId && embed?.attachmentPage && !knownPhotos.some(xPhoto) && !signal?.aborted
+    ? await firecrawlReadSource("https://platform.twitter.com/embed/Tweet.html?id=" + xPostId, signal, true).catch(() => null) : null;
+  const photos = platform === "x"
+    ? [...knownPhotos, ...(rendered?.photos ?? [])].filter(xPhoto).map((image) => ({
+      ...image, pageUrl: canonical.href, title: (embed?.author ?? page?.author ?? "X") + " post photograph",
+      altText: image.altText && !/^image$/i.test(image.altText) ? image.altText : null,
+    }))
+    : knownPhotos;
   const validPage = hasArticleEvidence(page?.markdown ?? null);
   const validEmbed = hasArticleEvidence(embed?.markdown ?? null);
   const editorText = pasted?.trim() || null;
@@ -194,8 +209,9 @@ export async function retrieveSubmittedSource(originalUrl: string, pasted?: stri
     description: page?.description ?? null,
     publishedAt: page?.publishedAt ?? embed?.publishedAt ?? metadata?.publishedAt ?? null,
     markdown: markdown?.slice(0, 7000) ?? null,
-    photoUrl: page?.photoUrl ?? null,
-    photos: [...(page?.photos ?? []), ...(embed?.photos ?? []), ...(metadata?.photos ?? [])],
+    photoUrl: platform === "x" ? photos[0]?.imageUrl ?? null : page?.photoUrl ?? null,
+    attachmentPage: embed?.attachmentPage,
+    photos: [...new Map(photos.map((photo) => [photo.imageUrl, photo])).values()],
   };
 }
 
