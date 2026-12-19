@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 
 import { getSessionUser } from "@/lib/auth/session";
+import { resolveDataSource } from "@/lib/env.server";
 import { getRepository } from "@/lib/data";
 import { mediaCacheControl } from "@/lib/media/cache";
 import { readMediaFile } from "@/lib/media/storage";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const PATH_PATTERN = /^[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/;
+
+function isPublicDerivative(asset: { isPublic: boolean }, storagePath: string): boolean {
+  const isOriginal = storagePath.includes("/original.");
+  return asset.isPublic && !isOriginal;
+}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path: segments } = await params;
@@ -19,20 +26,26 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
   const asset = await repo.getMediaByPath(storagePath);
   if (!asset) return new NextResponse("Not found", { status: 404 });
 
-  const isOriginal = storagePath.includes("/original.");
-  if (!asset.isPublic || isOriginal) {
+  const publicDerivative = isPublicDerivative(asset, storagePath);
+
+  if (!publicDerivative) {
     const user = await getSessionUser();
     if (!user) return new NextResponse("Not found", { status: 404 });
   }
 
-  const file = await readMediaFile(storagePath);
+  let userClient: Awaited<ReturnType<typeof createSupabaseServerClient>> | undefined;
+  if (!publicDerivative && resolveDataSource() === "supabase") {
+    userClient = await createSupabaseServerClient();
+  }
+
+  const file = await readMediaFile(storagePath, userClient);
   if (!file) return new NextResponse("Not found", { status: 404 });
 
   return new NextResponse(new Uint8Array(file.buffer), {
     headers: {
       "content-type": file.contentType,
-      "content-length": String(file.buffer.length),
-      "cache-control": mediaCacheControl(asset.isPublic, isOriginal),
+      "content-length": String(file.buffer.byteLength),
+      "cache-control": mediaCacheControl(asset.isPublic, storagePath.includes("/original.")),
       "x-content-type-options": "nosniff",
       "content-disposition": "inline",
       "cross-origin-resource-policy": "same-origin",

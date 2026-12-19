@@ -137,7 +137,7 @@ export default async function HomePage() {
 
   if (!items.length) return <LaunchState categories={categories} settings={settings} />;
 
-  const lead = items.find((item) => item.isEditorsPick) ?? items.find((item) => item.isFeatured) ?? items[0]!;
+  const lead = items[0]!;
 
   // One or two stories: a balanced full-width layout, no empty rail column.
   if (items.length <= 2) {
@@ -160,8 +160,8 @@ export default async function HomePage() {
     );
   }
 
-  const rail = items.slice(0, 4);
-  const moreRecent = items.slice(4, 10);
+  const rail = items.slice(1, 5);
+  const moreRecent = items.slice(5, 11);
   const editorsPicks = items.filter((item) => item.isEditorsPick && item.id !== lead.id).slice(0, 3);
   const popularItems = data.popular.items.filter((item) => item.viewCount > 0).slice(0, 5);
 

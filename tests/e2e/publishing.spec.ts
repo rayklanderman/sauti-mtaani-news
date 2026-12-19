@@ -17,7 +17,7 @@ test.describe("publishing studio", () => {
     await page.fill("#password", ADMIN.password);
     await page.getByRole("button", { name: "Sign in to the newsroom" }).click();
     await page.waitForURL("**/publishing");
-    await expect(page.getByRole("heading", { name: "Research" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "AI Publishing Studio" })).toBeVisible();
   });
 
   test("open-redirect attempts via next are refused", async ({ page }) => {
@@ -26,7 +26,7 @@ test.describe("publishing studio", () => {
     expect(page.url()).not.toContain("evil.example");
   });
 
-  test("every studio section renders and AI stays disabled without keys", async ({ page }) => {
+  test("every studio section renders with one prompt input", async ({ page }) => {
     await signIn(page);
     await page.waitForURL(/\/admin/);
     for (const href of [
@@ -42,9 +42,9 @@ test.describe("publishing studio", () => {
       await expect(page.locator("body"), href).not.toContainText("Application error");
     }
     await page.goto("/publishing/research");
-    await expect(page.getByLabel("Research instruction")).toBeVisible();
+    await expect(page.getByLabel("What should we cover?")).toBeVisible();
     await page.getByRole("button", { name: /Check today's Pan-African/ }).click();
-    await expect(page.getByLabel("Research instruction")).toHaveValue(/Check today's Pan-African/);
+    await expect(page.getByLabel("What should we cover?")).toHaveValue(/Check today's Pan-African/);
     const settings = await page.goto("/publishing/settings");
     expect(settings?.status()).toBe(200);
     expect(settings?.headers()["content-security-policy"] ?? "").toMatch(/img-src 'self' data: blob: https:;/);

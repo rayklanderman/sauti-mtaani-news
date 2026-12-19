@@ -507,12 +507,15 @@ function replaceTags(store: FsStore, articleId: string, tagIds: string[]) {
   }
 }
 
-async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article> {
+async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article> {
   if (!canEditAll(actor) && status !== "draft" && status !== "review") {
     throw new ForbiddenError("Contributors can only create drafts or submit them for review.");
   }
   return mutate((store) => {
+    const existing = id ? store.articles.find((entry) => entry.id === id) : undefined;
+    if (existing) throw new ConflictError("This Studio draft already exists.");
     const article = buildArticle(store, input, status, actor);
+    if (id) article.id = id;
     store.articles.push(article);
     replaceTags(store, article.id, input.tagIds);
     store.revisions.push({
@@ -554,12 +557,15 @@ async function setArticleStatus(
   id: string,
   status: ArticleStatus,
   actor: Actor,
-  opts: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null } = {},
+  opts: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null; expectedUpdatedAt?: string } = {},
 ): Promise<Article> {
   return mutate((store) => {
     const existing = store.articles.find((article) => article.id === id);
     if (!existing) throw new NotFoundError("That article no longer exists.");
     assertStatusChange(existing, status, actor);
+    if (opts.expectedUpdatedAt && opts.expectedUpdatedAt !== existing.updatedAt) {
+      throw new ValidationError("The article changed. Review the latest draft before approving it.");
+    }
     if (status === "scheduled" && !(opts.scheduledFor ?? existing.scheduledFor)) {
       throw new ValidationError("Choose a publication time before scheduling an article.");
     }
@@ -1050,9 +1056,11 @@ async function getAnalytics(): Promise<ViewStats> {
   };
 }
 
-async function listAudit(limit = 100): Promise<AuditEntry[]> {
-  return readStore()
-    .audit.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+async function listAudit(limit = 100, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]> {
+  return readStore().audit.filter((entry) => !photoDecision || (
+    entry.entityType === "article" && entry.entityId === photoDecision.articleId && entry.action === "publishing.source_photo_approved"
+    && entry.metadata.mediaId === photoDecision.mediaId && entry.metadata.rights === "fair-dealing"
+  )).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
 }
 
@@ -1167,5 +1175,3 @@ export const filesystemRepository: NewsRepository = {
   removeEditorRole,
   logAudit,
 };
-
-

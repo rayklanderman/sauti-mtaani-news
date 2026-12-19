@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { resolveDataSource, serverEnv } from "@/lib/env.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Actor } from "@/lib/data/types";
+import type { AiSelection, SearchHit } from "./providers";
+import type { SubmittedSource } from "./source-first";
 
 export type ResearchStatus =
   | "queued" | "searching" | "retrieving-sources" | "verifying-claims"
@@ -20,6 +22,7 @@ export interface Claim {
 
 export interface ImageCandidate {
   kind: "web" | "library";
+  fromSubmittedSource?: boolean;
   imageUrl: string | null;
   pageUrl: string | null;
   title: string | null;
@@ -28,14 +31,19 @@ export interface ImageCandidate {
   rightsNote: string | null;
   width: number | null;
   height: number | null;
+  credit?: string | null;
+  caption?: string | null;
+  altText?: string | null;
 }
 
 export interface ProposedStory {
+  id?: string;
   headline: string;
   summary: string;
   eventDate: string | null;
   publicInterest: string;
   categorySlug: string | null;
+  secondaryCategorySlugs?: string[];
   claims: Claim[];
   sourceUrls: string[];
   questions: string[];
@@ -50,7 +58,10 @@ export interface ResearchReport {
   retrievedAt: string;
   model: string;
   provider: string;
-  sources: { url: string; title: string; publishedAt: string | null }[];
+  sources: { url: string; title: string; publishedAt: string | null; retrieved?: boolean }[];
+  drafts?: { articleId: string; storyIndex: number; storyId?: string }[];
+  submitted?: SubmittedSource[];
+  evidence?: SearchHit[];
   stories: ProposedStory[];
   notes: string[];
 }
@@ -60,7 +71,7 @@ export interface ResearchSession {
   createdBy: string | null;
   creatorRole: string | null;
   instruction: string;
-  options: { days: number; depth: string };
+  options: { days: number; depth: string; selection?: AiSelection };
   status: ResearchStatus;
   report: ResearchReport | null;
   articleId: string | null;
@@ -179,11 +190,15 @@ export async function listSessions(limit = 20): Promise<ResearchSession[]> {
 
 export async function findSessionByArticle(articleId: string): Promise<ResearchSession | null> {
   if (resolveDataSource() === "filesystem") {
-    return (await readFileSessions()).find((entry) => entry.articleId === articleId) ?? null;
+    return (await readFileSessions()).find((entry) => entry.articleId === articleId
+      || entry.report?.drafts?.some((draft) => draft.articleId === articleId)) ?? null;
   }
   const client = await createSupabaseServerClient();
   const { data } = await client.from("news_research_sessions").select("*").eq("article_id", articleId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return data ? mapRow(data as SessionRow) : null;
+  if (data) return mapRow(data as SessionRow);
+  const { data: batch } = await client.from("news_research_sessions").select("*")
+    .contains("report", { drafts: [{ articleId }] }).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return batch ? mapRow(batch as SessionRow) : null;
 }
 
 export async function recordUsage(actorId: string | null, usage: ResearchSession["usage"]): Promise<void> {

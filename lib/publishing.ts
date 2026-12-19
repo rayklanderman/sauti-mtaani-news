@@ -1,10 +1,20 @@
 import { revalidatePath } from "next/cache";
 
 import { getRepository, getScriptRepository } from "@/lib/data";
-import type { Actor } from "@/lib/data/types";
+import type { Actor, NewsRepository } from "@/lib/data/types";
 import { absoluteUrl } from "@/lib/site";
 import type { Article, ArticleView } from "@/lib/types";
 import { promoteMediaFiles, removePublicDerivatives } from "@/lib/media/storage";
+
+async function revalidatePublishedArticle(article: Article, repo: NewsRepository): Promise<void> {
+  for (const path of ["/news/" + article.slug, "/", "/latest", "/rss.xml", "/sitemap.xml", "/news-sitemap.xml"]) {
+    revalidatePath(path);
+  }
+  const sectionIds = new Set([article.categoryId, ...(article.secondaryCategoryIds ?? [])]);
+  for (const section of (await repo.listCategories()).filter(({ id }) => sectionIds.has(id))) {
+    revalidatePath("/section/" + section.slug);
+  }
+}
 
 export function collectMediaIds(article: Article | ArticleView): string[] {
   const ids = new Set<string>();
@@ -26,7 +36,7 @@ export function collectMediaIds(article: Article | ArticleView): string[] {
  * writes are not atomic; derivatives are promoted before the article status
  * changes so a failure cannot expose an incomplete article.
  */
-export async function publishMediaAssets(ids: string[]): Promise<number> {
+export async function publishMediaAssets(ids: string[], articleId?: string): Promise<number> {
   if (!ids.length) return 0;
   const repo = getScriptRepository();
   let promoted = 0;
@@ -34,9 +44,11 @@ export async function publishMediaAssets(ids: string[]): Promise<number> {
   for (const id of ids) {
     const asset = await repo.getMedia(id);
     if (!asset) throw new Error(`Required media ${id} is missing.`);
+    const scopedUse = asset.rights === "fair-dealing" && Boolean(articleId && await approvedPhotographUse(repo, articleId, id));
+    if (asset.rights === "fair-dealing" && articleId && !scopedUse) throw new Error("Record an editorial-use decision for this article and photograph.");
     if (asset.isPublic) continue;
 
-    const variants = await promoteMediaFiles(asset);
+    const variants = await promoteMediaFiles(asset, scopedUse);
     await repo.setMediaVariants(id, variants);
     await repo.publishMedia([id]);
     promoted += 1;
@@ -83,7 +95,7 @@ export async function publishDueArticles(): Promise<number> {
 
   for (const article of due) {
     try {
-      await publishMediaAssets(collectMediaIds(article));
+      await publishMediaAssets(collectMediaIds(article), article.id);
 
       const updated = await repo.publishIfScheduled(
         article.id,
@@ -104,9 +116,7 @@ export async function publishDueArticles(): Promise<number> {
         metadata: {},
       });
 
-      revalidatePath(`/news/${updated.slug}`);
-      revalidatePath("/");
-      revalidatePath("/latest");
+      await revalidatePublishedArticle(updated, repo);
       published += 1;
     } catch (error) {
       console.error(`[scheduler] publication failed for ${article.id}`, error);
@@ -137,6 +147,11 @@ export interface PublishValidation {
   warnings: string[];
 }
 
+async function approvedPhotographUse(repo: NewsRepository, articleId: string, mediaId: string): Promise<boolean> {
+  const [decision] = await repo.listAudit(1, { articleId, mediaId });
+  return Boolean(decision && typeof decision.metadata.basis === "string" && decision.metadata.basis.trim().length >= 5);
+}
+
 export async function validateForPublication(article: Article): Promise<PublishValidation> {
   const blocking: string[] = [];
   const warnings: string[] = [];
@@ -162,7 +177,8 @@ export async function validateForPublication(article: Article): Promise<PublishV
       blocking.push(`Referenced media ${id} no longer exists.`);
       continue;
     }
-    if (!["owned", "licensed", "cc-by", "public-domain"].includes(media.rights)) {
+    if (!["owned", "licensed", "cc-by", "public-domain"].includes(media.rights)
+      && !(media.rights === "fair-dealing" && await approvedPhotographUse(repo, article.id, id))) {
       blocking.push(`"${media.altText}" is not cleared for publication (rights: ${media.rights}). Clear rights in Media first.`);
     }
     if (!media.storagePath.startsWith(`${media.id}/`)) blocking.push(`"${media.altText}" has an invalid storage path.`);
@@ -188,7 +204,7 @@ export interface PublishResult {
 export async function publishArticleById(
   articleId: string,
   actor: Actor,
-  opts: { expectedApprovalHash?: string | null } = {},
+  opts: { expectedApprovalHash?: string | null; authorization?: { method: string; instruction: string; sessionId: string; sources: string[] } } = {},
 ): Promise<PublishResult> {
   if (!["admin", "editor"].includes(actor.role)) {
     throw new Error("Only editors and administrators can publish.");
@@ -214,19 +230,13 @@ export async function publishArticleById(
     }
   }
 
-  await publishMediaAssets(collectMediaIds(article));
+  await publishMediaAssets(collectMediaIds(article), article.id);
   const published = await repo.setArticleStatus(article.id, "published", actor, {
     publishedAt: new Date().toISOString(),
-    note: "Published through the shared editorial service",
+    ...(opts.expectedApprovalHash ? { expectedUpdatedAt: article.updatedAt, note: "Reviewed and approved in the AI Publishing Studio" } : { note: "Published through the shared editorial service" }),
   });
 
-  revalidatePath(`/news/${published.slug}`);
-  revalidatePath("/");
-  revalidatePath("/latest");
-  const sectionIds = new Set([published.categoryId, ...(published.secondaryCategoryIds ?? [])]);
-  for (const section of (await repo.listCategories()).filter(({ id }) => sectionIds.has(id))) {
-    revalidatePath("/section/" + section.slug);
-  }
+  await revalidatePublishedArticle(published, repo);
 
   let verified = false;
   try {
@@ -244,7 +254,7 @@ export async function publishArticleById(
     actorId: actor.id, actorEmail: actor.email, action: "article.publish",
     entityType: "article", entityId: published.id,
     summary: verified ? "Published and public URL verified" : "Published; public URL verification pending",
-    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), warnings: validation.warnings },
+    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), approvalHash: opts.expectedApprovalHash ?? null, ...(opts.authorization ? { authorization: opts.authorization } : {}), warnings: validation.warnings },
   });
   return { articleId, slug: published.slug, url, alreadyPublished: false, verified, warnings: validation.warnings };
 }

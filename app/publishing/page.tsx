@@ -1,5 +1,7 @@
 import { ResearchWorkspace } from "@/components/publishing/research-workspace";
 
+export const maxDuration = 300;
+
 export default async function PublishingPage({
   searchParams,
 }: {

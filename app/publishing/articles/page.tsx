@@ -14,19 +14,20 @@ export default async function StudioArticlesPage({
   const { status, error } = await searchParams;
   const active = FILTERS.includes(status as never) ? (status as ArticleStatus | "all") : "all";
   const repo = await getRepository();
-  const { items, total } = await repo.listAdminArticles({
+  const [{ items, total }, sections] = await Promise.all([repo.listAdminArticles({
     status: active === "all" ? "all" : (active as ArticleStatus),
     perPage: 50,
-  });
+  }), repo.listCategories(true)]);
+  const sectionById = new Map(sections.map((section) => [section.id, section.name]));
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-serif text-[26px] font-semibold text-navy">Articles</h1>
-          <p className="mt-1 text-[13px] text-ink-muted">{total} articles. AI-prepared drafts and manual articles share the same newsroom editor and publishing service.</p>
+          <p className="mt-1 text-[13px] text-ink-muted">{total} articles. Open an article to review its draft or published version.</p>
         </div>
-        <Link href="/admin/articles/new" className="btn btn-accent">Create manually</Link>
+        <Link href="/publishing" className="btn btn-accent">Start with AI</Link>
       </div>
       {error && (
         <p role="alert" className="border border-red-300 bg-red-50 px-4 py-3 text-[13px] text-red-900">{error}</p>
@@ -49,8 +50,8 @@ export default async function StudioArticlesPage({
               <Link href={`/publishing/articles/${article.id}`} className="font-serif text-[16px] text-navy hover:text-orange-ink">
                 {article.headline}
               </Link>
-              <p className="mt-0.5 text-[11px] text-ink-faint">
-                {STATUS_LABELS[article.status]} · /news/{article.slug} · updated {formatDateTime(article.updatedAt)}
+              <p className="mt-0.5 break-all text-[11px] text-ink-faint">
+                {sectionById.get(article.categoryId) ?? "Unassigned"} · {STATUS_LABELS[article.status]} · /news/{article.slug} · updated {formatDateTime(article.updatedAt)}
               </p>
             </li>
           ))}

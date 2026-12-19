@@ -482,6 +482,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     status: ArticleStatus,
     actor: Actor,
     existing?: Article,
+    draftId?: string,
   ): Promise<Article> {
     const derived = deriveContent(input.contentJson);
     const timestamp = new Date().toISOString();
@@ -521,7 +522,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
 
     const query = existing
       ? client.from("news_articles").update(payload).eq("id", existing.id)
-      : client.from("news_articles").insert({ ...payload, created_by: actor.id, import_source_url: input.importSourceUrl ?? null });
+      : client.from("news_articles").insert({ ...payload, ...(draftId ? { id: draftId } : {}), created_by: actor.id, import_source_url: input.importSourceUrl ?? null });
 
     const { data, error } = await query.select("*").single();
     if (error) {
@@ -566,11 +567,11 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     return article;
   }
 
-  async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article> {
+  async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article> {
     if (!["admin", "editor"].includes(actor.role) && !["draft", "review"].includes(status)) {
       throw new ForbiddenError("Contributors can only create drafts or submit them for review.");
     }
-    return writeArticle(input, status, actor);
+    return writeArticle(input, status, actor, undefined, id);
   }
 
   async function updateArticle(id: string, input: ArticleInput, actor: Actor): Promise<Article> {
@@ -589,7 +590,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     id: string,
     status: ArticleStatus,
     actor: Actor,
-    opts: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null } = {},
+    opts: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null; expectedUpdatedAt?: string } = {},
   ): Promise<Article> {
     const existing = await getArticleById(id);
     if (!existing) throw new NotFoundError("That article no longer exists.");
@@ -605,7 +606,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     }
 
     const timestamp = new Date().toISOString();
-    const { data, error } = await client
+    let write = client
       .from("news_articles")
       .update({
         status,
@@ -615,10 +616,13 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
           status === "scheduled" ? (opts.scheduledFor ?? existing.scheduledFor) : status === "published" ? null : existing.scheduledFor,
         updated_by: actor.id,
       })
-      .eq("id", id)
-      .select("*")
-      .single();
+      .eq("id", id);
+    if (opts.expectedUpdatedAt) write = write.eq("updated_at", opts.expectedUpdatedAt);
+    const { data, error } = await write.select("*").single();
     if (error) {
+      if (opts.expectedUpdatedAt && error.code === "PGRST116") {
+        throw new ValidationError("The article changed. Review the latest draft before approving it.");
+      }
       if (error.code === "42501") throw new ForbiddenError("The database rejected this change for your role.");
       fail("article.status", error);
     }
@@ -1241,11 +1245,13 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     };
   }
 
-  async function listAudit(limit = 100): Promise<AuditEntry[]> {
-    const { data, error } = await client
-      .from("news_audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
+  async function listAudit(limit = 100, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]> {
+    let builder = client.from("news_audit_logs").select("*");
+    if (photoDecision) {
+      builder = builder.eq("entity_type", "article").eq("entity_id", photoDecision.articleId)
+        .eq("action", "publishing.source_photo_approved").contains("metadata", { mediaId: photoDecision.mediaId, rights: "fair-dealing" });
+    }
+    const { data, error } = await builder.order("created_at", { ascending: false })
       .limit(Math.min(500, limit));
     if (error) fail("audit.list", error);
     return (data ?? []).map((row: Row) => ({
@@ -1368,6 +1374,3 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     logAudit,
   };
 }
-
-
-

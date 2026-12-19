@@ -134,13 +134,13 @@ export interface NewsRepository {
   /* editorial ------------------------------------------------------------- */
   listAdminArticles(query: AdminArticleQuery): Promise<Paginated<Article>>;
   getArticleById(id: string): Promise<Article | null>;
-  createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article>;
+  createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article>;
   updateArticle(id: string, input: ArticleInput, actor: Actor): Promise<Article>;
   setArticleStatus(
     id: string,
     status: ArticleStatus,
     actor: Actor,
-    opts?: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null },
+    opts?: { publishedAt?: string | null; scheduledFor?: string | null; note?: string | null; expectedUpdatedAt?: string },
   ): Promise<Article>;
   deleteArticle(id: string, actor: Actor): Promise<void>;
   listRevisions(articleId: string): Promise<Revision[]>;
@@ -190,7 +190,7 @@ export interface NewsRepository {
 
   updateSettings(patch: Partial<SiteSettings>, actor: Actor): Promise<SiteSettings>;
   getAnalytics(): Promise<ViewStats>;
-  listAudit(limit?: number): Promise<AuditEntry[]>;
+  listAudit(limit?: number, photoDecision?: { articleId: string; mediaId: string }): Promise<AuditEntry[]>;
   listEditorRoles(): Promise<(Actor & { displayName: string; isActive: boolean })[]>;
   upsertEditorRole(userId: string, role: EditorRole, displayName: string, actor: Actor): Promise<void>;
   removeEditorRole(userId: string, actor: Actor): Promise<void>;

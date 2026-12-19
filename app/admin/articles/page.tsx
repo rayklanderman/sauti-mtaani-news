@@ -16,7 +16,10 @@ export default async function ArticlesPage({
   const params = await searchParams;
   const status = FILTERS.includes(params.status as ArticleStatus) ? (params.status as ArticleStatus) : "all";
   const repo = await getRepository();
-  const result = await repo.listAdminArticles({ status, q: params.q, perPage: 40 });
+  const [result, sections] = await Promise.all([
+    repo.listAdminArticles({ status, q: params.q, perPage: 40 }), repo.listCategories(true),
+  ]);
+  const sectionById = new Map(sections.map((section) => [section.id, section.name]));
 
   return (
     <div className="space-y-5">
@@ -36,34 +39,34 @@ export default async function ArticlesPage({
         <button type="submit" className="btn btn-ghost">Filter</button>
       </form>
 
-      <div className="overflow-x-auto border border-rule bg-white">
-        <table className="w-full text-left text-[13px]">
-          <thead className="bg-cream text-[10px] uppercase tracking-[0.1em] text-ink-muted">
-            <tr>
-              <th className="px-4 py-3">Headline</th>
-              <th className="px-4 py-3">Section</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Updated</th>
-              <th className="px-4 py-3" />
+      <div className="min-w-0 border border-rule bg-white">
+        <table role="table" className="block w-full text-left text-[13px] sm:table">
+          <thead role="rowgroup" className="hidden bg-cream text-[10px] sm:table-header-group uppercase tracking-[0.1em] text-ink-muted">
+            <tr role="row">
+              <th role="columnheader" className="px-4 py-3">Headline</th>
+              <th role="columnheader" className="px-4 py-3">Section</th>
+              <th role="columnheader" className="px-4 py-3">Status</th>
+              <th role="columnheader" className="px-4 py-3">Updated</th>
+              <th role="columnheader" className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-rule">
+          <tbody role="rowgroup" className="block divide-y divide-rule sm:table-row-group">
             {result.items.map((article) => (
-              <tr key={article.id}>
-                <td className="px-4 py-3">
+              <tr role="row" key={article.id} className="grid grid-cols-2 gap-y-2 px-3 py-3 sm:table-row sm:p-0">
+                <td role="cell" className="col-span-2 block min-w-0 break-words sm:table-cell sm:px-4 sm:py-3">
                   <Link href={`/admin/articles/${article.id}/edit`} className="font-medium text-navy hover:text-orange-ink">{article.headline}</Link>
-                  <p className="text-[11px] text-ink-faint">/news/{article.slug}</p>
+                  <p className="break-all text-[11px] text-ink-faint">/news/{article.slug}</p>
                 </td>
-                <td className="px-4 py-3 text-ink-muted">{result.items.length ? article.standfirst?.slice(0, 40) ?? "—" : "—"}</td>
-                <td className="px-4 py-3">{STATUS_LABELS[article.status]}</td>
-                <td className="px-4 py-3 text-ink-muted">{formatDateTime(article.updatedAt)}</td>
-                <td className="px-4 py-3 text-right">
+                <td role="cell" className="block min-w-0 break-words text-ink-muted sm:table-cell sm:px-4 sm:py-3"><span className="mr-1 font-medium sm:hidden">Section{" "}</span>{sectionById.get(article.categoryId) ?? "Uncategorised"}</td>
+                <td role="cell" className="block sm:table-cell sm:px-4 sm:py-3">{STATUS_LABELS[article.status]}</td>
+                <td role="cell" className="block text-ink-muted sm:table-cell sm:px-4 sm:py-3">{formatDateTime(article.updatedAt)}</td>
+                <td role="cell" className="block text-right sm:table-cell sm:px-4 sm:py-3">
                   <Link href={`/admin/articles/${article.id}/edit`} className="text-[11px] font-semibold uppercase tracking-[0.1em] text-orange-ink">Edit</Link>
                 </td>
               </tr>
             ))}
             {!result.items.length && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-ink-muted">No articles match this filter.</td></tr>
+              <tr role="row"><td role="cell" colSpan={5} className="px-4 py-10 text-center text-ink-muted">No articles match this filter.</td></tr>
             )}
           </tbody>
         </table>
@@ -71,4 +74,3 @@ export default async function ArticlesPage({
     </div>
   );
 }
-
