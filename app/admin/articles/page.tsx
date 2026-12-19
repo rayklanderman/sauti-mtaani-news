@@ -57,9 +57,9 @@ export default async function ArticlesPage({
                   <Link href={`/admin/articles/${article.id}/edit`} className="font-medium text-navy hover:text-orange-ink">{article.headline}</Link>
                   <p className="break-all text-[11px] text-ink-faint">/news/{article.slug}</p>
                 </td>
-                <td className="block text-ink-muted sm:table-cell sm:px-4 sm:py-3">{result.items.length ? article.standfirst?.slice(0, 40) ?? "—" : "—"}</td>
+                <td className="block min-w-0 break-words text-ink-muted sm:table-cell sm:px-4 sm:py-3"><span className="mr-1 font-medium sm:hidden">Section</span>{sectionById.get(article.categoryId) ?? "Uncategorised"}</td>
                 <td className="block sm:table-cell sm:px-4 sm:py-3">{STATUS_LABELS[article.status]}</td>
-                <td className="px-4 py-3 text-ink-muted">{formatDateTime(article.updatedAt)}</td>
+                <td className="block text-ink-muted sm:table-cell sm:px-4 sm:py-3">{formatDateTime(article.updatedAt)}</td>
                 <td className="block text-right sm:table-cell sm:px-4 sm:py-3">
                   <Link href={`/admin/articles/${article.id}/edit`} className="text-[11px] font-semibold uppercase tracking-[0.1em] text-orange-ink">Edit</Link>
                 </td>

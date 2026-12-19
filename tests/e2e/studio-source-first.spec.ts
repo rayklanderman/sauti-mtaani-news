@@ -36,6 +36,10 @@ test("mobile source links produce one reusable draft and explicit publication", 
   await page.getByRole("button", { name: "Research and draft" }).click();
   await expect(page.getByRole("link", { name: "Open public article" })).toBeVisible({ timeout: 45_000 });
 
+  await page.goto("/admin/articles?q=Passaris");
+  await expect(page.getByRole("row", { name: /passaris seeks dialogue/i }).getByRole("cell", { name: /section nairobi/i })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
   const publicArticle = await request.get(fixturePath);
   expect(publicArticle.status()).toBe(200);
   const html = await publicArticle.text();
