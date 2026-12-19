@@ -43,7 +43,7 @@ export async function GET() {
 <title>${esc(SITE.name)}</title>
 <link>${esc(absoluteUrl("/"))}</link>
 <description>${esc(SITE.description)}</description>
-<language>en-ke</language>
+<language>en</language>
 <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
 <atom:link href="${esc(absoluteUrl("/rss.xml"))}" rel="self" type="application/rss+xml" />
 ${items}

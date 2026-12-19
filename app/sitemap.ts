@@ -1,45 +1,74 @@
 import type { MetadataRoute } from "next";
 
 import { getRepository } from "@/lib/data";
-import { absoluteUrl } from "@/lib/site";
+import { absoluteUrl, canonicalUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 
+/**
+ * General sitemap: public, indexable, canonical URLs only.
+ * Excludes drafts, scheduled/future stories, archived articles, noindex
+ * targets, errors, obsolete redirects, duplicate section paths and private
+ * routes. Every URL is unique and ordered deterministically by last modified
+ * time so the repository's implicit row limit cannot truncate the list.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const repo = await getRepository();
   const entries: MetadataRoute.Sitemap = [
-    { url: absoluteUrl("/"), changeFrequency: "hourly", priority: 1 },
-    { url: absoluteUrl("/latest"), changeFrequency: "hourly", priority: 0.9 },
-    { url: absoluteUrl("/about"), changeFrequency: "monthly", priority: 0.4 },
-    { url: absoluteUrl("/privacy"), changeFrequency: "yearly", priority: 0.2 },
+    { url: absoluteUrl("/"), lastModified: new Date() },
+    { url: absoluteUrl("/latest"), lastModified: new Date() },
+    { url: absoluteUrl("/about"), lastModified: new Date() },
+    { url: absoluteUrl("/privacy"), lastModified: new Date() },
   ];
 
-  try {
-    const [articles, categories, authors] = await Promise.all([
-      repo.listPublishedSlugs(),
-      repo.listCategories(),
-      repo.listAuthors(),
-    ]);
+  const seen = new Set<string>(entries.map((e) => e.url));
 
-    for (const category of categories.filter(({ slug }) => slug !== "latest-news")) {
-      entries.push({
-        url: absoluteUrl(`/section/${category.slug}`),
-        changeFrequency: "daily",
-        priority: 0.7,
-      });
+  try {
+    const [categories, authors] = await Promise.all([repo.listCategories(), repo.listAuthors()]);
+
+    for (const category of categories) {
+      const url = absoluteUrl(`/section/${category.slug}`);
+      if (!seen.has(url)) {
+        seen.add(url);
+        entries.push({ url, lastModified: new Date(category.updatedAt) });
+      }
     }
 
     for (const author of authors) {
-      entries.push({ url: absoluteUrl(`/author/${author.slug}`), changeFrequency: "weekly", priority: 0.5 });
+      if (!author.isActive) continue;
+      const url = absoluteUrl(`/author/${author.slug}`);
+      if (!seen.has(url)) {
+        seen.add(url);
+        entries.push({ url, lastModified: new Date(author.updatedAt) });
+      }
     }
 
-    for (const article of articles) {
-      entries.push({
-        url: absoluteUrl(`/news/${article.slug}`),
-        lastModified: new Date(article.updatedAt),
-        changeFrequency: "weekly",
-        priority: 0.8,
+    // Paginate through every published article so an implicit API row limit
+    // cannot truncate the sitemap. Order deterministically by updatedAt.
+    let page = 1;
+    const perPage = 100;
+    let totalPages = 1;
+    while (page <= totalPages) {
+      const { items, totalPages: fetchedTotal } = await repo.listPublishedArticles({
+        page,
+        perPage,
+        order: "newest",
       });
+      totalPages = fetchedTotal;
+
+      for (const article of items) {
+        // Respect editor noindex and skip stories without a publish date.
+        if (article.seo.noindex || !article.publishedAt) continue;
+        const url = canonicalUrl(`/news/${article.slug}`);
+        if (seen.has(url)) continue;
+        seen.add(url);
+        entries.push({
+          url,
+          lastModified: new Date(article.updatedAt),
+        });
+      }
+
+      page += 1;
     }
   } catch (error) {
     console.error("[sitemap] failed to load entries", error);

@@ -13,7 +13,7 @@ import { NewsletterSection } from "@/components/site/newsletter-section";
 import { SectionHeading } from "@/components/editorial/section-heading";
 import { getRepository } from "@/lib/data";
 import { mediaSrcSet, mediaUrl } from "@/lib/content/media-url";
-import { absoluteUrl, SITE } from "@/lib/site";
+import { absoluteUrl, safeCanonical, SITE } from "@/lib/site";
 import type { ArticleView } from "@/lib/types";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
@@ -38,13 +38,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Article not found", robots: { index: false, follow: false } };
   }
 
-  const canonical = article.seo.canonicalUrl ?? absoluteUrl(`/news/${article.slug}`);
+  const canonical = safeCanonical(article.seo.canonicalUrl, `/news/${article.slug}`);
   const image = mediaUrl(article.ogMedia ?? article.featuredMedia, "og");
   // Branded per-article card (app/og/[slug]) when there is no cleared photo;
   // versioned by update time so corrected headlines refresh social caches.
-  const imageUrl = image
-    ? absoluteUrl(image)
-    : absoluteUrl(`/og/${article.slug}?v=${encodeURIComponent(article.updatedAt)}`);
+  const imageUrl = image ? absoluteUrl(image) : absoluteUrl(`/og/${article.slug}?v=${encodeURIComponent(article.updatedAt)}`);
   const description =
     article.seo.description ?? article.standfirst ?? SITE.description;
 
@@ -130,8 +128,9 @@ export default async function ArticlePage({ params }: PageProps) {
       : { "@type": "Organization", name: SITE.publisher.name },
     publisher: {
       "@type": "NewsMediaOrganization",
+      "@id": absoluteUrl("/#publisher"),
       name: SITE.publisher.name,
-      url: SITE.civic.url ? absoluteUrl("/") : absoluteUrl("/"),
+      url: absoluteUrl("/"),
       logo: { "@type": "ImageObject", url: absoluteUrl("/brand/icon-512.png"), width: 512, height: 512 },
     },
     ...(showCorrection

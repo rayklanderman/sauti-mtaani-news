@@ -54,6 +54,41 @@ export function absoluteUrl(path: string): string {
   return `${siteUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/**
+ * Canonical URL for a public path.
+ *
+ * Policy:
+ * - Built only from the configured public origin (NEXT_PUBLIC_SITE_URL),
+ *   never from the request host or untrusted forwarding headers.
+ * - Root is "/"; every other path is stripped of trailing slashes so a
+ *   resource has one stable canonical form.
+ * - Query strings are intentionally not part of the canonical URL; callers
+ *   pass the clean path. Paginated archives pass "/latest?page=N" via the
+ *   page argument handled by the template.
+ */
+export function canonicalUrl(path: string): string {
+  const normalized = path === "/" ? "/" : path.replace(/\/+$/, "");
+  return absoluteUrl(normalized);
+}
+
+/**
+ * Resolve an editor-supplied canonical value to a safe absolute URL on the
+ * same configured origin. Malformed URLs, unsafe schemes, userinfo and
+ * cross-host targets fall back to the page's own self-canonical path, so an
+ * unsupported override can never point crawlers off-site or at an invalid
+ * location. Returns the fallback canonical when input is absent or invalid.
+ */
+export function safeCanonical(input: string | null, fallbackPath: string): string {
+  if (!input) return canonicalUrl(fallbackPath);
+  try {
+    const parsed = new URL(input);
+    if (parsed.origin !== new URL(siteUrl()).origin) return canonicalUrl(fallbackPath);
+    return canonicalUrl(parsed.pathname + parsed.search);
+  } catch {
+    return canonicalUrl(fallbackPath);
+  }
+}
+
 export const PUBLIC_NAV = [
   { label: "Latest", href: "/latest" },
   { label: "Nairobi", href: "/section/nairobi" },
