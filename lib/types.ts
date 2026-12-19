@@ -281,6 +281,7 @@ export interface SiteSettings {
   defaultSeoDescription: string;
   footerNote: string;
   maintenanceMessage: string | null;
+  homepageLeadSlug?: string | null;
 }
 
 export interface ViewStats {

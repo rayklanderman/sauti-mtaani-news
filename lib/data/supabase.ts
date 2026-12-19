@@ -482,6 +482,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     status: ArticleStatus,
     actor: Actor,
     existing?: Article,
+    draftId?: string,
   ): Promise<Article> {
     const derived = deriveContent(input.contentJson);
     const timestamp = new Date().toISOString();
@@ -521,7 +522,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
 
     const query = existing
       ? client.from("news_articles").update(payload).eq("id", existing.id)
-      : client.from("news_articles").insert({ ...payload, created_by: actor.id, import_source_url: input.importSourceUrl ?? null });
+      : client.from("news_articles").insert({ ...payload, ...(draftId ? { id: draftId } : {}), created_by: actor.id, import_source_url: input.importSourceUrl ?? null });
 
     const { data, error } = await query.select("*").single();
     if (error) {
@@ -566,11 +567,11 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     return article;
   }
 
-  async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article> {
+  async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article> {
     if (!["admin", "editor"].includes(actor.role) && !["draft", "review"].includes(status)) {
       throw new ForbiddenError("Contributors can only create drafts or submit them for review.");
     }
-    return writeArticle(input, status, actor);
+    return writeArticle(input, status, actor, undefined, id);
   }
 
   async function updateArticle(id: string, input: ArticleInput, actor: Actor): Promise<Article> {

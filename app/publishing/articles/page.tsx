@@ -14,10 +14,11 @@ export default async function StudioArticlesPage({
   const { status, error } = await searchParams;
   const active = FILTERS.includes(status as never) ? (status as ArticleStatus | "all") : "all";
   const repo = await getRepository();
-  const { items, total } = await repo.listAdminArticles({
+  const [{ items, total }, sections] = await Promise.all([repo.listAdminArticles({
     status: active === "all" ? "all" : (active as ArticleStatus),
     perPage: 50,
-  });
+  }), repo.listCategories(true)]);
+  const sectionById = new Map(sections.map((section) => [section.id, section.name]));
 
   return (
     <div className="space-y-5">
@@ -49,8 +50,8 @@ export default async function StudioArticlesPage({
               <Link href={`/publishing/articles/${article.id}`} className="font-serif text-[16px] text-navy hover:text-orange-ink">
                 {article.headline}
               </Link>
-              <p className="mt-0.5 text-[11px] text-ink-faint">
-                {STATUS_LABELS[article.status]} · /news/{article.slug} · updated {formatDateTime(article.updatedAt)}
+              <p className="mt-0.5 break-all text-[11px] text-ink-faint">
+                {sectionById.get(article.categoryId) ?? "Unassigned"} · {STATUS_LABELS[article.status]} · /news/{article.slug} · updated {formatDateTime(article.updatedAt)}
               </p>
             </li>
           ))}

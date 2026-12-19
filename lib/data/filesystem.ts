@@ -507,12 +507,15 @@ function replaceTags(store: FsStore, articleId: string, tagIds: string[]) {
   }
 }
 
-async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article> {
+async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article> {
   if (!canEditAll(actor) && status !== "draft" && status !== "review") {
     throw new ForbiddenError("Contributors can only create drafts or submit them for review.");
   }
   return mutate((store) => {
+    const existing = id ? store.articles.find((entry) => entry.id === id) : undefined;
+    if (existing) throw new ConflictError("This Studio draft already exists.");
     const article = buildArticle(store, input, status, actor);
+    if (id) article.id = id;
     store.articles.push(article);
     replaceTags(store, article.id, input.tagIds);
     store.revisions.push({

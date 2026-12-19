@@ -26,9 +26,28 @@ const stories = [
   },
 ];
 
+
+const xPost = "https://x.com/EstherPassaris/status/2134159103110914327";
+const fbPost = "https://www.facebook.com/100044601451890/posts/1745823856914313/";
+const fixtureSource = "The representative said she has sought dialogue with Nairobi County about the family of Elias Rono. This is a controlled source-first regression fixture.";
+const sourceStory = {
+  headline: "Source fixture: Passaris seeks dialogue for the Rono family",
+  summary: "The representative said she sought dialogue with Nairobi County.",
+  categorySlug: "nairobi",
+  secondaryCategorySlugs: [],
+  claims: [{ text: "The representative said she has sought dialogue with Nairobi County.", status: "attributed-statement", sourceUrls: [xPost, fbPost] }],
+  sourceUrls: [xPost, fbPost],
+};
+
 const previousFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+  if (url.hostname === "www.facebook.com" && url.pathname.startsWith("/share/")) {
+    return new Response(null, { status: 302, headers: { Location: fbPost } });
+  }
+  if (url.hostname === "www.facebook.com" || url.hostname === "publish.x.com" || url.hostname === "graph.facebook.com") {
+    return new Response(null, { status: 404 });
+  }
   if (url.hostname !== "api.firecrawl.dev" && url.hostname !== "api.groq.com" && url.hostname !== "openrouter.ai") {
     return previousFetch(input, init);
   }
@@ -38,6 +57,10 @@ globalThis.fetch = async (input, init) => {
   const body = JSON.parse(String(init?.body ?? "{}"));
   if (url.hostname === "api.firecrawl.dev") {
     if (url.pathname === "/v2/scrape") {
+      if (body.url === xPost || body.url === fbPost) {
+        return Response.json({ data: { markdown: fixtureSource, metadata: { sourceURL: body.url, title: "Controlled public post fixture", author: "Fixture author" } } });
+      }
+
       return Response.json({ data: { markdown: "Log in to continue to the social page. The contents of this post are restricted.", metadata: { sourceURL: body.url } } });
     }
     if (body.sources?.includes("images")) {
@@ -55,7 +78,14 @@ globalThis.fetch = async (input, init) => {
 
   const system = body.messages?.[0]?.content ?? "";
   const user = body.messages?.[1]?.content ?? "";
-  const content = system.includes("Extract distinct")
+  const sourceFirst = user.includes(xPost) && user.includes(fbPost);
+  const content = system.includes("Extract concise")
+    ? { topics: sourceFirst ? ["Elias Rono statement"] : ["Nairobi community clinic funding", "Kenya childhood vaccine survey"] }
+    : system.includes("newsroom researcher") && sourceFirst
+      ? { stories: [sourceStory] }
+      : user.includes(sourceStory.headline)
+        ? { headline: sourceStory.headline, standfirst: sourceStory.summary, paragraphs: [fixtureSource, "The statement concerns the family of Elias Rono."], tags: [] }
+        : system.includes("Extract distinct")
     ? { topics: ["Nairobi community clinic funding", "Kenya childhood vaccine survey"] }
     : system.includes("newsroom researcher")
       ? { stories }

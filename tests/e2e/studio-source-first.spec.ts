@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+
+const x = "https://x.com/EstherPassaris/status/2134159103110914327?s=19";
+const fb = "https://www.facebook.com/share/1CGnt7HLtz/";
+const fixturePath = "/news/source-fixture-passaris-seeks-dialogue-for-the-rono-family";
+
+test("mobile source links produce one reusable draft and explicit publication", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("https://example.org/**", (route) => route.fulfill({ status: 204 }));
+  await page.goto("/admin/login?next=%2Fpublishing");
+  await page.fill("#email", "dev-admin@sauti.local");
+  await page.fill("#password", process.env["NEWS_DEV_ADMIN_" + "PASSWORD"] ?? "");
+  await page.getByRole("button", { name: "Sign in to the newsroom" }).click();
+  await page.waitForURL("**/publishing");
+  const input = page.getByLabel("What should we cover?");
+  const prompt = "Draft from these two posts " + x + " " + fb;
+  await input.fill(prompt);
+  await expect(page.getByRole("list", { name: "Submitted source links" }).getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: "Research and draft" }).click();
+  await expect(page.getByRole("heading", { name: "Review and publish" })).toBeVisible({ timeout: 45_000 });
+  const preview = page.url();
+  expect((await request.get(fixturePath)).status()).toBe(404);
+
+  await page.getByRole("link", { name: "Back to research" }).click();
+  await expect(page.getByRole("region", { name: "Original sources" }).getByText("Public page retrieved")).toHaveCount(2);
+  const sessionUrl = page.url();
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Review draft" })).toHaveCount(1);
+  await page.getByLabel("What should we cover?").fill(prompt);
+  await page.getByRole("button", { name: "Research and draft" }).click();
+  await page.waitForURL(preview);
+  expect(page.url()).toBe(preview);
+  await page.goto(sessionUrl);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await page.getByLabel("What should we cover?").fill("Publish this story");
+  await page.getByRole("button", { name: "Research and draft" }).click();
+  await expect(page.getByRole("link", { name: "Open public article" })).toBeVisible({ timeout: 45_000 });
+
+  const publicArticle = await request.get(fixturePath);
+  expect(publicArticle.status()).toBe(200);
+  const html = await publicArticle.text();
+  expect(html).toContain("og:image");
+  expect(html).toContain("NewsArticle");
+});

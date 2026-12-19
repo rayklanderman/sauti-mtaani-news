@@ -1,4 +1,8 @@
-import { aiConfig } from "./config";
+import { load } from "cheerio";
+
+import { aiConfig, type AiProvider } from "./config";
+
+export interface AiSelection { provider?: AiProvider; model?: string }
 
 export interface SearchHit {
   url: string;
@@ -7,6 +11,8 @@ export interface SearchHit {
   markdown: string | null;
   publishedAt: string | null;
   photoUrl?: string | null;
+  author?: string | null;
+  photos?: ImageHit[];
 }
 
 export interface ImageHit {
@@ -15,6 +21,9 @@ export interface ImageHit {
   title: string | null;
   width: number | null;
   height: number | null;
+  credit?: string | null;
+  caption?: string | null;
+  altText?: string | null;
 }
 
 const TIMEOUT_MS = 30_000;
@@ -100,6 +109,31 @@ function readSearchHit(row: unknown): SearchHit | null {
       photoUrl = null;
     }
   }
+  const seen = new Set<string>();
+  const photos: ImageHit[] = [];
+  const addPhoto = (raw: string | null, caption?: string | null, credit?: string | null, altText?: string | null) => {
+    if (!raw || /\b(avatar|logo|profile[-_ ]photo|placeholder|icon|tracking|advertisement)\b/i.test(raw + " " + (altText ?? ""))) return;
+    try {
+      const imageUrl = assertPublicUrl(new URL(raw, url).href).href;
+      if (seen.has(imageUrl) || photos.length >= 10) return;
+      seen.add(imageUrl);
+      photos.push({ imageUrl, pageUrl: url, title: caption ?? asString(hit.title) ?? asString(metadata.title), caption, credit, altText, width: null, height: null });
+    } catch {
+      // Skip unsupported image addresses.
+    }
+  };
+  const html = asString(hit.html);
+  if (html) {
+    const $ = load(html.slice(0, 500_000));
+    $("article figure, main figure").each((_, el) => {
+      const figure = $(el);
+      const image = figure.find("img").first();
+      addPhoto(image.attr("data-src") ?? image.attr("src") ?? null, figure.find("figcaption").first().text().trim() || null,
+        figure.find("[itemprop=copyrightHolder], .photo-credit, .credit").first().text().trim() || null, image.attr("alt"));
+    });
+    $('meta[property="og:image"]').each((_, el) => addPhoto($(el).attr("content") ?? null));
+  }
+  addPhoto(photoUrl);
   return {
     url,
     title: asString(hit.title) ?? asString(metadata.title) ?? url,
@@ -107,18 +141,20 @@ function readSearchHit(row: unknown): SearchHit | null {
     markdown: asString(hit.markdown),
     publishedAt: asString(hit.publishedAt) ?? asString(hit.date) ?? asString(metadata.publishedTime),
     photoUrl,
+    author: asString(metadata.author) ?? asString(hit.author),
+    photos,
   };
 }
 
-export async function firecrawlReadSource(raw: string): Promise<SearchHit | null> {
+export async function firecrawlReadSource(raw: string, signal?: AbortSignal): Promise<SearchHit | null> {
   const url = assertPublicUrl(raw).href;
   const key = aiConfig().firecrawlApiKey;
   if (!key) throw new Error("Firecrawl is not configured.");
   const body = await fetchJson("https://api.firecrawl.dev/v2/scrape", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true, timeout: 18_000 }),
-    signal: AbortSignal.timeout(24_000),
+    body: JSON.stringify({ url, formats: ["markdown", "html"], onlyMainContent: true, timeout: 18_000 }),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(24_000)]) : AbortSignal.timeout(24_000),
   }, "Firecrawl source retrieval");
   const page = asRecord(body.data);
   const hit = readSearchHit({ url, ...page });
@@ -204,7 +240,7 @@ export interface GroqResult<T> {
   totalTokens: number;
 }
 
-export async function groqJson<T>(system: string, user: string): Promise<GroqResult<T>> {
+export async function groqJson<T>(system: string, user: string, model?: string): Promise<GroqResult<T>> {
   const config = aiConfig();
   if (!config.groqApiKey) throw new Error("Groq is not configured.");
   const body = await fetchJson(
@@ -213,7 +249,7 @@ export async function groqJson<T>(system: string, user: string): Promise<GroqRes
       method: "POST",
       headers: { Authorization: `Bearer ${config.groqApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: config.model,
+        model: model ?? config.model,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -286,14 +322,14 @@ export interface AiResult<T> extends GroqResult<T> {
   provider: "groq" | "openrouter";
 }
 
-async function openRouterJson<T>(system: string, user: string): Promise<AiResult<T>> {
+async function openRouterJson<T>(system: string, user: string, requestedModel?: string, screenshot?: string): Promise<AiResult<T>> {
   const config = aiConfig();
   if (!config.openrouterApiKey) throw new Error("OpenRouter is not configured.");
-  const model = config.openrouterModel;
+  const model = requestedModel ?? config.openrouterModel;
 
   if (config.openrouterFreeOnly && model !== FREE_ROUTER) {
     const catalog = await discoverOpenRouterModels();
-    if (!catalog.some((entry) => entry.id === model && entry.free)) {
+    if (!catalog.some((entry) => entry.id === model && entry.free && (!screenshot || entry.vision))) {
       throw new Error("The configured OpenRouter model could not be verified as free.");
     }
   }
@@ -308,13 +344,15 @@ async function openRouterJson<T>(system: string, user: string): Promise<AiResult
     },
     body: JSON.stringify({
       model,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      messages: [{ role: "system", content: system }, { role: "user", content: screenshot
+        ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: screenshot } }]
+        : user }],
       response_format: { type: "json_object" },
       temperature: 0.2,
       max_tokens: 4096,
       provider: {
         require_parameters: true,
-        ...(config.openrouterFreeOnly ? { max_price: { prompt: 0, completion: 0, request: 0 } } : {}),
+        ...(config.openrouterFreeOnly ? { max_price: { prompt: 0, completion: 0, request: 0, ...(screenshot ? { image: 0 } : {}) } } : {}),
       },
     }),
   }, "OpenRouter");
@@ -340,11 +378,12 @@ async function openRouterJson<T>(system: string, user: string): Promise<AiResult
 export async function aiJson<T>(
   system: string,
   user: string,
-  options: { parse?: (value: unknown) => T } = {},
+  options: { parse?: (value: unknown) => T; selection?: AiSelection; screenshot?: string } = {},
 ): Promise<AiResult<T>> {
   const config = aiConfig();
-  const candidates: ("groq" | "openrouter")[] = config.provider === "auto" ? [] : [config.provider];
-  if (config.provider === "auto") {
+  const provider = options.screenshot ? "openrouter" : options.selection?.provider ?? config.provider;
+  const candidates: ("groq" | "openrouter")[] = provider === "auto" ? [] : [provider];
+  if (provider === "auto") {
     if (config.groqApiKey) candidates.push("groq");
     if (config.openrouterApiKey) candidates.push("openrouter");
   }
@@ -352,9 +391,10 @@ export async function aiJson<T>(
   let lastError: unknown;
   for (const candidate of candidates) {
     try {
+      const requestedModel = options.selection?.provider === candidate ? options.selection.model : undefined;
       const result: AiResult<T> = candidate === "groq"
-        ? { ...(await groqJson<T>(system, user)), model: config.model, provider: "groq" }
-        : await openRouterJson<T>(system, user);
+        ? { ...(await groqJson<T>(system, user, requestedModel)), model: requestedModel ?? config.model, provider: "groq" }
+        : await openRouterJson<T>(system, user, requestedModel, options.screenshot);
       if (!options.parse) return result;
 
       try {

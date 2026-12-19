@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { resolveDataSource, serverEnv } from "@/lib/env.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Actor } from "@/lib/data/types";
+import type { AiSelection, SearchHit } from "./providers";
+import type { SubmittedSource } from "./source-first";
 
 export type ResearchStatus =
   | "queued" | "searching" | "retrieving-sources" | "verifying-claims"
@@ -28,9 +30,13 @@ export interface ImageCandidate {
   rightsNote: string | null;
   width: number | null;
   height: number | null;
+  credit?: string | null;
+  caption?: string | null;
+  altText?: string | null;
 }
 
 export interface ProposedStory {
+  id?: string;
   headline: string;
   summary: string;
   eventDate: string | null;
@@ -52,7 +58,9 @@ export interface ResearchReport {
   model: string;
   provider: string;
   sources: { url: string; title: string; publishedAt: string | null; retrieved?: boolean }[];
-  drafts?: { articleId: string; storyIndex: number }[];
+  drafts?: { articleId: string; storyIndex: number; storyId?: string }[];
+  submitted?: SubmittedSource[];
+  evidence?: SearchHit[];
   stories: ProposedStory[];
   notes: string[];
 }
@@ -62,7 +70,7 @@ export interface ResearchSession {
   createdBy: string | null;
   creatorRole: string | null;
   instruction: string;
-  options: { days: number; depth: string };
+  options: { days: number; depth: string; selection?: AiSelection };
   status: ResearchStatus;
   report: ResearchReport | null;
   articleId: string | null;

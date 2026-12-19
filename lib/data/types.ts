@@ -134,7 +134,7 @@ export interface NewsRepository {
   /* editorial ------------------------------------------------------------- */
   listAdminArticles(query: AdminArticleQuery): Promise<Paginated<Article>>;
   getArticleById(id: string): Promise<Article | null>;
-  createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor): Promise<Article>;
+  createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article>;
   updateArticle(id: string, input: ArticleInput, actor: Actor): Promise<Article>;
   setArticleStatus(
     id: string,

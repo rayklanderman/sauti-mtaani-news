@@ -188,7 +188,7 @@ export interface PublishResult {
 export async function publishArticleById(
   articleId: string,
   actor: Actor,
-  opts: { expectedApprovalHash?: string | null } = {},
+  opts: { expectedApprovalHash?: string | null; authorization?: { method: string; instruction: string; sessionId: string; sources: string[] } } = {},
 ): Promise<PublishResult> {
   if (!["admin", "editor"].includes(actor.role)) {
     throw new Error("Only editors and administrators can publish.");
@@ -244,7 +244,7 @@ export async function publishArticleById(
     actorId: actor.id, actorEmail: actor.email, action: "article.publish",
     entityType: "article", entityId: published.id,
     summary: verified ? "Published and public URL verified" : "Published; public URL verification pending",
-    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), approvalHash: opts.expectedApprovalHash ?? null, warnings: validation.warnings },
+    metadata: { url, verified, approved: Boolean(opts.expectedApprovalHash), approvalHash: opts.expectedApprovalHash ?? null, ...(opts.authorization ? { authorization: opts.authorization } : {}), warnings: validation.warnings },
   });
   return { articleId, slug: published.slug, url, alreadyPublished: false, verified, warnings: validation.warnings };
 }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { getRepository } from "@/lib/data";
@@ -37,9 +38,17 @@ const draftSchema = z.object({
   tags: z.array(z.string()).nullish(),
 });
 
-export async function prepareArticle(actor: Actor, session: ResearchSession, story: ProposedStory): Promise<string> {
+export function studioDraftId(sessionId: string, story: ProposedStory, index: number): string {
+  const hex = createHash("sha256").update(sessionId + ":" + (story.id ?? String(index))).digest("hex");
+  return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-8" + hex.slice(13, 16) + "-8" + hex.slice(17, 20) + "-" + hex.slice(20, 32);
+}
+
+export async function prepareArticle(actor: Actor, session: ResearchSession, story: ProposedStory, index: number, lead = false): Promise<string> {
   requireAiReady();
   const repo = await getRepository();
+  const id = studioDraftId(session.id, story, index);
+  const existing = await repo.getArticleById(id);
+  if (existing) return existing.id;
   const claims = supportedClaims(story);
   if (!claims.length) throw new Error("This story needs a claim supported by a retrieved source.");
   const sourceUrls = [...new Set(claims.flatMap((claim) => claim.sourceUrls))];
@@ -55,7 +64,7 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
       `Claims:\n${claims.map((c) => `- [${c.status}] ${c.text} (${c.sourceUrls.join(", ")})`).join("\n")}`,
       `Sources:\n${sourceUrls.join("\n")}`,
     ].join("\n\n"),
-    { parse: (value) => draftSchema.parse(value) },
+    { parse: (value) => draftSchema.parse(value), selection: session.options.selection },
   );
   const headline = data.headline;
   const standfirst = data.standfirst || claims[0]!.text;
@@ -121,11 +130,18 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
     },
     correctionNote: null,
     isFeatured: false,
-    isEditorsPick: false,
+    isEditorsPick: lead,
     isBreakingCandidate: false,
     tagIds,
   };
-  const article = await repo.createArticle(input, "draft", actor);
+  let article;
+  try {
+    article = await repo.createArticle(input, "draft", actor, id);
+  } catch (error) {
+    const recovered = await repo.getArticleById(id);
+    if (recovered) return recovered.id;
+    throw error;
+  }
   await recordUsage(actor.id, { searches: 0, sources: 0, images: 0, tokens: totalTokens });
   await repo.logAudit({
     actorId: actor.id, actorEmail: actor.email, action: "publishing.article_prepared",

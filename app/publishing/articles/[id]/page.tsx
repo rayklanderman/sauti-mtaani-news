@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { publishApprovedAction } from "@/app/publishing/actions";
+import { attachStudioPhotoAction } from "@/app/publishing/media-actions";
 import { ArticleContent } from "@/components/editorial/article-content";
 import { NewsImage } from "@/components/editorial/news-image";
 import { approvalHash, BLOCKING_CLAIM_STATES, isVerificationState, validateArticleSeo } from "@/lib/ai/editorial";
@@ -12,6 +13,26 @@ import { getRepository } from "@/lib/data";
 import { validateForPublication } from "@/lib/publishing";
 import { absoluteUrl, SITE } from "@/lib/site";
 import { STATUS_LABELS } from "@/lib/types";
+
+function MediaDecision({ credit, alt, caption }: { credit?: string | null; alt?: string | null; caption?: string | null }) {
+  return (
+    <div className="mt-2 grid gap-2 text-[12px]">
+      <label>Credit<input name="credit" defaultValue={credit ?? ""} required maxLength={180} className="input block w-full" /></label>
+      <label>Alternative text<input name="altText" defaultValue={alt ?? ""} required maxLength={250} className="input block w-full" /></label>
+      <label>Caption<input name="caption" defaultValue={caption ?? ""} maxLength={350} className="input block w-full" /></label>
+      <label>Rights<select name="rights" required className="select block w-full" defaultValue="">
+        <option value="" disabled>Select actual rights</option>
+        <option value="owned">Owned by the newsroom</option>
+        <option value="licensed">Permission or licence</option>
+        <option value="cc-by">Creative Commons Attribution</option>
+        <option value="public-domain">Public domain</option>
+      </select></label>
+      <label>Permission or licence details<input name="rightsBasis" required minLength={5} maxLength={800} className="input block w-full" /></label>
+      <label>Use as<select name="placement" className="select block w-full"><option value="featured">Featured and sharing photo</option><option value="body">Photo in the article</option></select></label>
+      <button type="submit" className="btn btn-primary">Approve and attach photo</button>
+    </div>
+  );
+}
 
 export default async function StudioArticleReviewPage({
   params,
@@ -48,7 +69,7 @@ export default async function StudioArticleReviewPage({
   const unresolved = story?.claims.filter((claim) => (
     !isVerificationState(claim.status) || BLOCKING_CLAIM_STATES.includes(claim.status)
   )) ?? [];
-  const candidates = story?.images.filter((candidate) => candidate.kind === "web").slice(0, 6) ?? [];
+  const candidates = story?.images.map((candidate, index) => ({ ...candidate, index })).filter((candidate) => candidate.kind === "web").slice(0, 6) ?? [];
   const heroSrc = mediaUrl(featured, "hero");
   const findings = validateArticleSeo({ headline: article.headline, seo: article.seo, featuredMedia: featured, ogMedia: og });
   const blockers = [...validation.blocking, ...findings.filter((finding) => finding.level === "blocking").map((finding) => finding.message)];
@@ -144,10 +165,32 @@ export default async function StudioArticleReviewPage({
                     <figcaption className="p-2 text-[11px] leading-4 text-ink-muted">
                       {candidate.pageUrl ? <a href={candidate.pageUrl} target="_blank" rel="noopener noreferrer" className="underline">{candidate.title ?? "Photo source"}</a> : (candidate.title ?? "Photo candidate")}
                     </figcaption>
+                    {canApprove && !published && (
+                      <details className="border-t border-rule p-2">
+                        <summary className="cursor-pointer text-[12px] font-semibold text-navy">Use this photo</summary>
+                        <form action={attachStudioPhotoAction}>
+                          <input type="hidden" name="articleId" value={id} />
+                          <input type="hidden" name="candidate" value={candidate.index} />
+                          <MediaDecision credit={candidate.credit} alt={candidate.altText} caption={candidate.caption} />
+                        </form>
+                      </details>
+                    )}
                   </figure>
                 ))}
               </div>
             </section>
+          )}
+
+
+          {canApprove && !published && (
+            <details className="border border-rule bg-white p-4">
+              <summary id="attach-photo" className="cursor-pointer font-semibold text-navy">Attach an editor-supplied photograph</summary>
+              <form action={attachStudioPhotoAction} className="mt-3 min-w-0">
+                <input type="hidden" name="articleId" value={id} />
+                <label className="block text-[12px]">Photograph<input type="file" required name="photoFile" accept="image/jpeg,image/png,image/webp,image/avif" className="block max-w-full" /></label>
+                <MediaDecision />
+              </form>
+            </details>
           )}
 
           <details className="border border-rule bg-white p-4">

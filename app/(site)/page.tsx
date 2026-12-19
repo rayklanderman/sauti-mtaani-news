@@ -34,7 +34,10 @@ async function loadHome() {
     repo.listPublishedArticles({ order: "views", perPage: 5 }),
     repo.getSettings(),
   ]);
-  return { feed, categories, popular, settings };
+  const pinnedLead = settings.homepageLeadSlug
+    ? feed.items.find((item) => item.slug === settings.homepageLeadSlug) ?? await repo.getPublishedArticleBySlug(settings.homepageLeadSlug)
+    : null;
+  return { feed, categories, popular, settings, pinnedLead };
 }
 
 function MaintenanceBanner({ settings }: { settings?: SiteSettings }) {
@@ -137,7 +140,7 @@ export default async function HomePage() {
 
   if (!items.length) return <LaunchState categories={categories} settings={settings} />;
 
-  const lead = items.find((item) => item.isEditorsPick) ?? items.find((item) => item.isFeatured) ?? items[0]!;
+  const lead = data.pinnedLead ?? items.find((item) => item.isEditorsPick) ?? items.find((item) => item.isFeatured) ?? items[0]!;
 
   // One or two stories: a balanced full-width layout, no empty rail column.
   if (items.length <= 2) {
@@ -146,7 +149,7 @@ export default async function HomePage() {
         <MaintenanceBanner settings={settings} />
         <section className="shell pt-6 pb-10 sm:pt-8">
           <div className={items.length === 2 ? "grid gap-8 md:grid-cols-2 md:divide-x md:divide-rule" : ""}>
-            {items.map((item) => (
+            {(data.pinnedLead ? [data.pinnedLead, ...items.filter((item) => item.id !== data.pinnedLead?.id)] : items).map((item) => (
               <div key={item.id} className={items.length === 2 ? "md:px-6 md:first:pl-0 md:last:pr-0" : ""}>
                 <ArticleCard article={item} variant="lead" priority={item.id === lead.id} />
               </div>
