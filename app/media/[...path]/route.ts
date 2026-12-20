@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { resolveDataSource } from "@/lib/env.server";
 import { getRepository } from "@/lib/data";
+import { DERIVATIVES } from "@/lib/media/promotion-policy";
 import { mediaCacheControl } from "@/lib/media/cache";
 import { readMediaFile } from "@/lib/media/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,8 +34,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     if (!user) return new NextResponse("Not found", { status: 404 });
   }
 
+  const scheduledDerivative = publicDerivative && asset.servePrivateDerivatives && Object.entries(DERIVATIVES).some(
+    ([key, filename]) => storagePath === asset.id + "/" + filename && asset.variants[key as keyof typeof asset.variants]?.path === storagePath,
+  );
   let userClient: Awaited<ReturnType<typeof createSupabaseServerClient>> | undefined;
-  if (!publicDerivative && resolveDataSource() === "supabase") {
+  if ((!publicDerivative || scheduledDerivative) && resolveDataSource() === "supabase") {
     userClient = await createSupabaseServerClient();
   }
 
@@ -45,7 +49,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     headers: {
       "content-type": file.contentType,
       "content-length": String(file.buffer.byteLength),
-      "cache-control": mediaCacheControl(asset.isPublic, storagePath.includes("/original.")),
+      "cache-control": scheduledDerivative ? "public, max-age=0, must-revalidate" : mediaCacheControl(asset.isPublic, storagePath.includes("/original.")),
       "x-content-type-options": "nosniff",
       "content-disposition": "inline",
       "cross-origin-resource-policy": "same-origin",

@@ -84,9 +84,9 @@ export function paginate<T>(items: T[], page: number, perPage: number) {
 }
 
 export function parsePageParam(value: string | string[] | undefined): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  const n = Number.parseInt(raw ?? "1", 10);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 500) : 1;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return 1;
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page >= 1 && page <= 500 ? page : 1;
 }
 
 export function pluralize(count: number, singular: string, plural = `${singular}s`) {

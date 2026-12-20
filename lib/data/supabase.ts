@@ -1,7 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_SETTINGS } from "@/content/defaults";
 import { deriveContent } from "@/lib/articles/derive";
+import { canonicalArticleSlug } from "@/lib/site";
 import type {
   Article,
   ArticleStatus,
@@ -26,6 +27,9 @@ import type {
   AdminArticleQuery,
   ArticleInput,
   ArticleListQuery,
+  DiscoveryArticle,
+  DiscoveryQuery,
+  ScheduledPublication,
   AuthorInput,
   BreakingInput,
   CategoryInput,
@@ -94,6 +98,7 @@ function mapMedia(row: Row): MediaAsset {
     eventDate: row.event_date,
     variants: row.variants ?? {},
     isPublic: row.is_public,
+    servePrivateDerivatives: row.serve_private_derivatives,
     publishedAt: row.published_at,
     uploadedBy: row.uploaded_by,
     createdAt: row.created_at,
@@ -133,10 +138,12 @@ function mapArticle(row: Row): Article {
     },
     correctionNote: row.correction_note,
     correctedAt: row.corrected_at,
+    editorialModifiedAt: row.editorial_modified_at ?? null,
     importSourceUrl: row.import_source_url,
     viewCount: row.view_count,
     publishedAt: row.published_at,
     scheduledFor: row.scheduled_for,
+    scheduledRevision: row.scheduled_revision,
     createdBy: row.created_by,
     updatedBy: row.updated_by,
     createdAt: row.created_at,
@@ -213,6 +220,9 @@ async function attachViews(client: SupabaseClient, rows: Row[]): Promise<Article
     client.from("news_article_tags").select("article_id, tag_id, news_tags(*)").in("article_id", articleIds),
   ]);
 
+  if (categories.error) fail("articles.categories", categories.error);
+  if (authors.error) fail("articles.authors", authors.error);
+  if (media.error) fail("articles.media", media.error);
   if (links.error) fail("article_tags", links.error);
 
   const categoryMap = new Map((categories.data ?? []).map((row: Row) => [row.id, mapCategory(row)]));
@@ -266,12 +276,13 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     const perPage = Math.min(50, query.perPage ?? 12);
     const from = (page - 1) * perPage;
 
+    const selection: string = query.tagSlug ? "*,news_article_tags!inner(tag_id)" : "*";
     let builder = client
       .from("news_articles")
-      .select("*", { count: "exact" })
+      .select(selection, { count: "exact" })
       .eq("status", "published")
       .not("published_at", "is", null)
-      .lte("published_at", publishedNow());
+      .lte("published_at", query.asOf ?? publishedNow());
 
     if (query.categorySlug) {
       const { data: category } = await client
@@ -293,10 +304,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     if (query.tagSlug) {
       const { data: tag } = await client.from("news_tags").select("id").eq("slug", query.tagSlug).maybeSingle();
       if (!tag) return { items: [], total: 0, page, perPage, totalPages: 1 };
-      const { data: links } = await client.from("news_article_tags").select("article_id").eq("tag_id", tag.id);
-      const ids = (links ?? []).map((row: Row) => row.article_id);
-      if (!ids.length) return { items: [], total: 0, page, perPage, totalPages: 1 };
-      builder = builder.in("id", ids);
+      builder = builder.eq("news_article_tags.tag_id", tag.id);
     }
 
     if (query.featured) builder = builder.eq("is_featured", true);
@@ -321,7 +329,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     if (error) fail("articles.public", error);
 
     return {
-      items: await attachViews(client, data ?? []),
+      items: await attachViews(client, (data ?? []) as unknown as Row[]),
       total: count ?? 0,
       page,
       perPage,
@@ -341,6 +349,25 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     if (!data) return null;
     const [view] = await attachViews(client, [data]);
     return view ?? null;
+  }
+
+  async function listCanonicalDependents(slug: string): Promise<string[]> {
+    const { data, error } = await client.from("news_articles").select("slug,canonical_url").eq("status", "published")
+      .lte("published_at", publishedNow()).ilike("canonical_url", "%/news/" + slug + "%");
+    if (error) fail("articles.canonicalDependents", error);
+    return (data ?? []).filter((row) => row.slug !== slug && canonicalArticleSlug(row.canonical_url) === slug).map((row) => row.slug);
+  }
+
+  async function isMediaInPublishedArticle(id: string): Promise<boolean> {
+    const published = () => client.from("news_articles").select("id").eq("status", "published").lte("published_at", publishedNow()).limit(1);
+    const results = await Promise.all([
+      published().or("featured_media_id.eq." + id + ",og_media_id.eq." + id),
+      published().contains("content_json", { content: [{ type: "figure", attrs: { mediaId: id } }] }),
+    ]);
+    for (const result of results) {
+      if (result.error) fail("article.mediaReferences", result.error);
+    }
+    return results.some(({ data }) => Boolean(data?.length));
   }
 
   async function listRelatedArticles(article: ArticleView, limit = 3): Promise<ArticleView[]> {
@@ -369,6 +396,34 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     return [...related, ...(await attachViews(client, fill ?? []))];
   }
 
+  async function listDiscoveryArticles({ asOf, since, after, includeTags }: DiscoveryQuery): Promise<DiscoveryArticle[]> {
+    const fields = "id,slug,headline,published_at,editorial_modified_at,canonical_url,noindex,category_id,secondary_category_ids,author_id";
+    let query = client.from("news_articles")
+      .select(includeTags ? fields + ",news_article_tags(tag_id)" : fields)
+      .eq("status", "published")
+      .lte("published_at", asOf);
+    if (since) query = query.gte("published_at", since);
+    if (after) {
+      query = query.or("published_at.lt." + after.publishedAt
+        + ",and(published_at.eq." + after.publishedAt + ",id.lt." + after.id + ")");
+    }
+
+    const { data, error } = await query.order("published_at", { ascending: false }).order("id", { ascending: false }).limit(100);
+    if (error) fail("articles.discovery", error);
+    return (data as unknown as Row[] | null ?? []).map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      headline: row.headline,
+      publishedAt: row.published_at,
+      editorialModifiedAt: row.editorial_modified_at,
+      seo: { canonicalUrl: row.canonical_url, noindex: row.noindex },
+      categoryId: row.category_id,
+      secondaryCategoryIds: row.secondary_category_ids ?? [],
+      authorId: row.author_id,
+      tagIds: (row.news_article_tags ?? []).map((tag: Row) => tag.tag_id),
+    }));
+  }
+
   async function listPublishedSlugs() {
     const { data, error } = await client
       .from("news_articles")
@@ -390,7 +445,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
   }
 
   async function getCategoryBySlug(slug: string): Promise<Category | null> {
-    const { data } = await client.from("news_categories").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+    const { data, error } = await client.from("news_categories").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+    if (error) fail("categories.get", error);
     return data ? mapCategory(data) : null;
   }
 
@@ -401,7 +457,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
   }
 
   async function getTagBySlug(slug: string): Promise<Tag | null> {
-    const { data } = await client.from("news_tags").select("*").eq("slug", slug).maybeSingle();
+    const { data, error } = await client.from("news_tags").select("*").eq("slug", slug).maybeSingle();
+    if (error) fail("tags.get", error);
     return data ? mapTag(data) : null;
   }
 
@@ -412,7 +469,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
   }
 
   async function getAuthorBySlug(slug: string): Promise<Author | null> {
-    const { data } = await client.from("news_authors").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+    const { data, error } = await client.from("news_authors").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+    if (error) fail("authors.get", error);
     return data ? mapAuthor(data) : null;
   }
 
@@ -486,7 +544,7 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
   ): Promise<Article> {
     const derived = deriveContent(input.contentJson);
     const timestamp = new Date().toISOString();
-    if (status === "scheduled" && !input.scheduledFor) {
+    if (status === "scheduled" && !(existing?.scheduledFor ?? input.scheduledFor)) {
       throw new ValidationError("Choose a publication time before scheduling an article.");
     }
 
@@ -514,57 +572,26 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
       canonical_url: input.seo.canonicalUrl,
       noindex: input.seo.noindex,
       correction_note: input.correctionNote,
-      corrected_at: input.correctionNote ? (existing?.correctedAt ?? timestamp) : null,
-      scheduled_for: status === "scheduled" ? input.scheduledFor : null,
+      corrected_at: input.correctionNote ? timestamp : null,
+      scheduled_for: status === "scheduled" ? (existing?.scheduledFor ?? input.scheduledFor) : null,
       published_at: status === "published" ? (existing?.publishedAt ?? timestamp) : (existing?.publishedAt ?? null),
       updated_by: actor.id,
     };
 
-    const query = existing
-      ? client.from("news_articles").update(payload).eq("id", existing.id)
-      : client.from("news_articles").insert({ ...payload, ...(draftId ? { id: draftId } : {}), created_by: actor.id, import_source_url: input.importSourceUrl ?? null });
-
-    const { data, error } = await query.select("*").single();
+    const { data, error } = await client.rpc("news_save_article", {
+      p_id: existing?.id ?? draftId ?? randomUUID(),
+      p_expected_updated_at: existing?.updatedAt ?? null,
+      p_payload: { ...payload, import_source_url: input.importSourceUrl ?? null },
+      p_tag_ids: [...new Set(input.tagIds)],
+      p_actor: actor.id,
+    }).single();
     if (error) {
       if (error.code === "23505") throw new ConflictError("Another article already uses that URL slug.");
       if (error.code === "42501") throw new ForbiddenError("The database rejected this change for your role.");
+      if (error.code === "40001") throw new ConflictError("The article changed. Reload the latest revision before saving.");
       fail("article.write", error);
     }
-
-    const article = mapArticle(data);
-    const { error: tagError } = await client.from("news_article_tags").delete().eq("article_id", article.id);
-    if (tagError) fail("article.tags.clear", tagError);
-    if (input.tagIds.length) {
-      const rows = input.tagIds.map((tagId) => ({ article_id: article.id, tag_id: tagId }));
-      const { error: insertError } = await client.from("news_article_tags").insert(rows);
-      if (insertError) fail("article.tags", insertError);
-    }
-
-    const existingRevision = await client
-      .from("news_article_revisions")
-      .select("revision_no", { count: "exact", head: true })
-      .eq("article_id", article.id);
-    const revisionNo = (existingRevision.count ?? 0) + 1;
-    const { error: revisionError } = await client.from("news_article_revisions").insert({
-      article_id: article.id,
-      revision_no: revisionNo,
-      snapshot: {
-        headline: article.headline,
-        standfirst: article.standfirst,
-        slug: article.slug,
-        status: article.status,
-        contentJson: article.contentJson,
-        seo: article.seo,
-        categoryId: article.categoryId,
-        secondaryCategoryIds: article.secondaryCategoryIds,
-        authorId: article.authorId,
-      },
-      note: existing ? "Article updated" : "Created",
-      created_by: actor.id,
-    });
-    if (revisionError) fail("article.revision", revisionError);
-
-    return article;
+    return mapArticle(data as Row);
   }
 
   async function createArticle(input: ArticleInput, status: ArticleStatus, actor: Actor, id?: string): Promise<Article> {
@@ -601,8 +628,17 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         throw new ForbiddenError("Contributors can submit drafts for review but cannot publish or archive them.");
       }
     }
-    if (status === "scheduled" && !(opts.scheduledFor ?? existing.scheduledFor)) {
-      throw new ValidationError("Choose a publication time before scheduling an article.");
+    if (status === "scheduled") {
+      const { data, error } = await client.rpc("news_schedule_article", {
+        p_id: id,
+        p_expected_updated_at: opts.expectedUpdatedAt ?? existing.updatedAt,
+        p_schedule: opts.scheduledFor ?? existing.scheduledFor,
+        p_actor: actor.id,
+        p_note: opts.note ?? "Approved for scheduled publication",
+      }).maybeSingle();
+      if (error) fail("article.schedule", error);
+      if (!data) throw new ValidationError("The article changed. Review the latest draft before scheduling.");
+      return mapArticle(data as Row);
     }
 
     const timestamp = new Date().toISOString();
@@ -613,7 +649,8 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
         published_at:
           status === "published" ? (opts.publishedAt ?? existing.publishedAt ?? timestamp) : existing.publishedAt,
         scheduled_for:
-          status === "scheduled" ? (opts.scheduledFor ?? existing.scheduledFor) : status === "published" ? null : existing.scheduledFor,
+          status === "published" ? null : existing.scheduledFor,
+        scheduled_revision: null,
         updated_by: actor.id,
       })
       .eq("id", id);
@@ -825,62 +862,22 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required to withdraw media.");
     const { error } = await db
       .from("news_media")
-      .update({ is_public: false, published_at: null })
+      .update({ is_public: false, published_at: null, serve_private_derivatives: false })
       .in("id", ids);
     if (error) fail("media.unpublish", error);
   }
 
-  async function publishIfScheduled(
-    id: string,
-    publishedAt: string | null,
-    actor: Actor,
-    note: string | null = "Published by the scheduler",
-  ): Promise<Article | null> {
-    const db = admin;
-    if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for scheduled publication.");
-
-    const timestamp = new Date().toISOString();
-    const { data, error } = await db
-      .from("news_articles")
-      .update({
-        status: "published",
-        published_at: publishedAt ?? timestamp,
-        scheduled_for: null,
-        updated_by: actor.id,
-      })
-      .eq("id", id)
-      .eq("status", "scheduled")
-      .select("*")
-      .maybeSingle();
-
+  async function publishIfScheduled(id: string, expected: ScheduledPublication): Promise<Article | null> {
+    if (!admin) throw new Error("Scheduled publication requires the server service role.");
+    const { data, error } = await admin.rpc("news_publish_scheduled", {
+      p_id: id,
+      p_schedule: expected.scheduledFor,
+      p_expected_updated_at: expected.expectedUpdatedAt,
+      p_revision: expected.revision,
+      p_assets: expected.media.map(({ id, updatedAt }) => ({ id, updated_at: updatedAt })),
+    }).maybeSingle();
     if (error) fail("article.publishIfScheduled", error);
-    if (!data) return null;
-
-    const article = mapArticle(data);
-    const { count } = await db
-      .from("news_article_revisions")
-      .select("revision_no", { count: "exact", head: true })
-      .eq("article_id", id);
-
-    await db.from("news_article_revisions").insert({
-      article_id: id,
-      revision_no: (count ?? 0) + 1,
-      snapshot: {
-        headline: article.headline,
-        standfirst: article.standfirst,
-        slug: article.slug,
-        status: article.status,
-        contentJson: article.contentJson,
-        seo: article.seo,
-        categoryId: article.categoryId,
-        secondaryCategoryIds: article.secondaryCategoryIds,
-        authorId: article.authorId,
-      },
-      note,
-      created_by: actor.id,
-    });
-
-    return article;
+    return data ? mapArticle(data as Row) : null;
   }
 
   async function deleteMedia(id: string, actor: Actor): Promise<void> {
@@ -1319,7 +1316,10 @@ export function createSupabaseRepository(client: SupabaseClient, admin?: Supabas
     getSettings,
     listPublishedArticles,
     getPublishedArticleBySlug,
+    listCanonicalDependents,
+    isMediaInPublishedArticle,
     listRelatedArticles,
+    listDiscoveryArticles,
     listPublishedSlugs,
     listCategories,
     getCategoryBySlug,

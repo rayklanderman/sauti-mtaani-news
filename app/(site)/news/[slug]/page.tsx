@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { AlertTriangle, Clock, UserRound } from "lucide-react";
 
 import { ArticleCard } from "@/components/editorial/article-card";
@@ -13,73 +14,51 @@ import { NewsletterSection } from "@/components/site/newsletter-section";
 import { SectionHeading } from "@/components/editorial/section-heading";
 import { getRepository } from "@/lib/data";
 import { mediaSrcSet, mediaUrl } from "@/lib/content/media-url";
-import { absoluteUrl, safeCanonical, SITE } from "@/lib/site";
-import type { ArticleView } from "@/lib/types";
+import { articleTextMetadata, editorialImages, previewImage, resolveArticleCanonical } from "@/lib/article-seo";
+import { absoluteUrl, publisherSchema, rssAlternate, SITE } from "@/lib/site";
 import { formatDate, formatDateTime } from "@/lib/utils";
 
 export const revalidate = 0;
 
 type PageProps = { params: Promise<{ slug: string }> };
 
-async function loadArticle(slug: string): Promise<ArticleView | null> {
-  try {
-    return await (await getRepository()).getPublishedArticleBySlug(slug);
-  } catch (error) {
-    console.error("[article] load failed", error);
-    return null;
-  }
-}
+const loadArticle = cache(async (slug: string) => {
+  const repo = await getRepository();
+  const article = await repo.getPublishedArticleBySlug(slug);
+  if (!article) notFound();
+  const canonical = await resolveArticleCanonical(article, (target) => repo.getPublishedArticleBySlug(target));
+  return { article, canonical: canonical.url };
+});
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const article = await loadArticle(slug);
-
-  if (!article) {
-    return { title: "Article not found", robots: { index: false, follow: false } };
-  }
-
-  const canonical = safeCanonical(article.seo.canonicalUrl, `/news/${article.slug}`);
-  const image = mediaUrl(article.ogMedia ?? article.featuredMedia, "og");
-  // Branded per-article card (app/og/[slug]) when there is no cleared photo;
-  // versioned by update time so corrected headlines refresh social caches.
-  const imageUrl = image ? absoluteUrl(image) : absoluteUrl(`/og/${article.slug}?v=${encodeURIComponent(article.updatedAt)}`);
-  const description =
-    article.seo.description ?? article.standfirst ?? SITE.description;
+  const { article, canonical } = await loadArticle((await params).slug);
+  const { title, description } = articleTextMetadata(article);
+  const image = previewImage(article);
 
   return {
-    title: article.seo.title ?? article.headline,
+    title,
     description,
-    alternates: { canonical },
+    alternates: article.seo.noindex ? rssAlternate : { ...rssAlternate, canonical },
     authors: article.author ? [{ name: article.author.name }] : undefined,
-    robots: article.seo.noindex ? { index: false, follow: false } : undefined,
+    robots: article.seo.noindex ? { index: false, follow: true } : { "max-image-preview": "large" },
     openGraph: {
       type: "article",
-      title: article.seo.title ?? article.headline,
+      title,
       description,
       url: canonical,
       siteName: SITE.name,
       locale: SITE.locale,
       publishedTime: article.publishedAt ?? undefined,
-      modifiedTime: article.updatedAt,
+      modifiedTime: article.editorialModifiedAt ?? undefined,
       section: article.category.name,
       tags: article.tags.map((tag) => tag.name),
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: article.ogMedia?.altText ?? article.featuredMedia?.altText ?? article.headline,
-        },
-      ],
+      images: [{ url: image.url, width: image.width, height: image.height, alt: image.alt, type: image.mimeType }],
     },
     twitter: {
       card: "summary_large_image",
-      title: article.seo.title ?? article.headline,
+      title,
       description,
-      images: [imageUrl],
-    },
-    other: {
-      "twitter:image:alt": article.ogMedia?.altText ?? article.featuredMedia?.altText ?? article.headline,
+      images: [{ url: image.url, alt: image.alt, width: image.width, height: image.height }],
     },
   };
 }
@@ -87,8 +66,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ArticlePage({ params }: PageProps) {
   const { slug } = await params;
   const repo = await getRepository();
-  const article = await loadArticle(slug);
-  if (!article) notFound();
+  const { article, canonical } = await loadArticle(slug);
 
   const [relatedAll, latest, settings, nonce] = await Promise.all([
     repo.listRelatedArticles(article, 6),
@@ -101,7 +79,7 @@ export default async function ArticlePage({ params }: PageProps) {
   const sidebarIds = new Set(latest.items.map((item) => item.id));
   const related = relatedAll.filter((item) => !sidebarIds.has(item.id)).slice(0, 3);
 
-  const canonical = article.seo.canonicalUrl ?? absoluteUrl(`/news/${article.slug}`);
+  const photos = editorialImages(article);
   const image = mediaSrcSet(article.featuredMedia);
   const hero = mediaUrl(article.featuredMedia, "hero");
   const showCorrection = Boolean(article.correctionNote);
@@ -110,29 +88,19 @@ export default async function ArticlePage({ params }: PageProps) {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: article.headline,
-    description: article.seo.description ?? article.standfirst ?? undefined,
-    image: [
-      mediaUrl(article.ogMedia ?? article.featuredMedia, "og")
-        ? absoluteUrl(mediaUrl(article.ogMedia ?? article.featuredMedia, "og") as string)
-        : absoluteUrl(`/og/${article.slug}`),
-    ],
+    description: articleTextMetadata(article).description,
+    image: photos.length ? photos : undefined,
     datePublished: article.publishedAt,
-    dateModified: article.updatedAt,
+    dateModified: article.editorialModifiedAt ?? undefined,
     mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
     articleSection: [article.category.name, ...(article.secondaryCategories ?? []).map(({ name }) => name)],
     keywords: article.tags.map((tag) => tag.name).join(", "),
     inLanguage: "en-KE",
     isAccessibleForFree: true,
     author: article.author
-      ? { "@type": "Person", name: article.author.name, url: absoluteUrl(`/author/${article.author.slug}`) }
-      : { "@type": "Organization", name: SITE.publisher.name },
-    publisher: {
-      "@type": "NewsMediaOrganization",
-      "@id": absoluteUrl("/#publisher"),
-      name: SITE.publisher.name,
-      url: absoluteUrl("/"),
-      logo: { "@type": "ImageObject", url: absoluteUrl("/brand/icon-512.png"), width: 512, height: 512 },
-    },
+      ? { "@type": article.author.slug === "editorial-desk" ? "Organization" : "Person", name: article.author.name, url: absoluteUrl("/author/" + article.author.slug) }
+      : { "@id": publisherSchema()["@id"] },
+    publisher: publisherSchema(),
     ...(showCorrection
       ? {
           correction: {
@@ -213,8 +181,8 @@ export default async function ArticlePage({ params }: PageProps) {
                 </time>
                 <span aria-hidden="true">·</span>
                 <span>{article.readingMinutes} min read</span>
-                {article.updatedAt !== article.publishedAt && (
-                  <span className="text-ink-faint">Updated {formatDate(article.updatedAt, { day: "numeric", month: "long" })}</span>
+                {article.editorialModifiedAt && (
+                  <span className="text-ink-faint">Updated {formatDate(article.editorialModifiedAt, { day: "numeric", month: "long" })}</span>
                 )}
               </div>
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 
 import { ArticleCard } from "@/components/editorial/article-card";
@@ -7,51 +8,43 @@ import { EmptyState, Pagination } from "@/components/ui";
 import { CivicBand } from "@/components/site/civic-band";
 import { getRepository } from "@/lib/data";
 import { parsePageParam } from "@/lib/utils";
-import { canonicalUrl, absoluteUrl } from "@/lib/site";
+import { archivePath, publicPageMetadata } from "@/lib/site";
 
 const PER_PAGE = 12;
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 };
+
+const loadSection = cache(async (slug: string, page: number) => {
+  if (slug === "latest-news") permanentRedirect(archivePath("/latest", page));
+  const repo = await getRepository();
+  const category = await repo.getCategoryBySlug(slug);
+  if (!category) notFound();
+  const result = await repo.listPublishedArticles({ categorySlug: slug, page, perPage: PER_PAGE, order: "newest" });
+  if (page > result.totalPages) notFound();
+  return { category, result };
+});
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = parsePageParam(pageParam);
-  const category = await (await getRepository()).getCategoryBySlug(slug);
-  if (!category) return { title: "Section not found", robots: { index: false } };
-
-  const hasArticles = (await repoListCount(slug)).length > 0;
-  const indexable = hasArticles && page <= 1;
-  return {
-    title: page > 1 ? `${category.name} — page ${page}` : (category.seoTitle ?? category.name),
-    description: category.seoDescription ?? category.description ?? undefined,
-    alternates: { canonical: canonicalUrl(page > 1 ? `/section/${category.slug}?page=${page}` : `/section/${category.slug}`) },
-    openGraph: {
-      url: absoluteUrl(page > 1 ? `/section/${category.slug}?page=${page}` : `/section/${category.slug}`),
-    },
-    ...(!indexable ? { robots: { index: false, follow: false } } : {}),
-  };
-}
-
-async function repoListCount(categorySlug: string) {
-  const repo = await getRepository();
-  const { items } = await repo.listPublishedArticles({ categorySlug, perPage: 1, page: 1 });
-  return items;
+  const page = parsePageParam((await searchParams).page);
+  const { category, result } = await loadSection(slug, page);
+  const title = category.seoTitle?.trim() || category.name;
+  const description = category.seoDescription?.trim() || category.description?.trim() || "Reporting from the " + category.name + " section.";
+  return publicPageMetadata(
+    archivePath("/section/" + category.slug, page),
+    page > 1 ? title + " - page " + page : title,
+    description,
+    result.total > 0,
+  );
 }
 
 export default async function SectionPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = parsePageParam(pageParam);
-  if (slug === "latest-news") permanentRedirect(page > 1 ? `/latest?page=${page}` : "/latest");
-  const repo = await getRepository();
-  const category = await repo.getCategoryBySlug(slug);
-  if (!category) notFound();
+  const { category, result } = await loadSection(slug, parsePageParam((await searchParams).page));
 
-  const result = await repo.listPublishedArticles({ categorySlug: slug, page, perPage: PER_PAGE });
   const ordered = [...result.items].sort(
     (a, b) => (b.isEditorsPick ? 2 : b.isFeatured ? 1 : 0) - (a.isEditorsPick ? 2 : a.isFeatured ? 1 : 0),
   );

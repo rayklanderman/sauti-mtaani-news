@@ -28,6 +28,27 @@ export interface ArticleListQuery {
   editorsPick?: boolean;
   excludeId?: string;
   since?: string;
+  asOf?: string;
+}
+
+export interface DiscoveryArticle {
+  id: string;
+  slug: string;
+  headline: string;
+  publishedAt: string;
+  editorialModifiedAt: string | null;
+  seo: Pick<Article["seo"], "canonicalUrl" | "noindex">;
+  categoryId: string;
+  secondaryCategoryIds: string[];
+  authorId: string | null;
+  tagIds: string[];
+}
+
+export interface DiscoveryQuery {
+  asOf: string;
+  since?: string;
+  after?: Pick<DiscoveryArticle, "id" | "publishedAt">;
+  includeTags?: boolean;
 }
 
 export interface AdminArticleQuery {
@@ -115,12 +136,22 @@ export interface Actor {
   role: EditorRole;
 }
 
+export interface ScheduledPublication {
+  scheduledFor: string;
+  expectedUpdatedAt: string;
+  revision: number;
+  media: Pick<MediaAsset, "id" | "updatedAt">[];
+}
+
 export interface NewsRepository {
   /* public reads ---------------------------------------------------------- */
   getSettings(): Promise<SiteSettings>;
   listPublishedArticles(query: ArticleListQuery): Promise<Paginated<ArticleView>>;
   getPublishedArticleBySlug(slug: string): Promise<ArticleView | null>;
+  listCanonicalDependents(slug: string): Promise<string[]>;
+  isMediaInPublishedArticle(id: string): Promise<boolean>;
   listRelatedArticles(article: ArticleView, limit?: number): Promise<ArticleView[]>;
+  listDiscoveryArticles(query: DiscoveryQuery): Promise<DiscoveryArticle[]>;
   listPublishedSlugs(): Promise<{ slug: string; updatedAt: string; publishedAt: string }[]>;
   listCategories(includeInactive?: boolean): Promise<Category[]>;
   getCategoryBySlug(slug: string): Promise<Category | null>;
@@ -152,7 +183,7 @@ export interface NewsRepository {
   getMediaByPath(path: string): Promise<MediaAsset | null>;
   createMedia(asset: MediaAsset, actor: Actor): Promise<MediaAsset>;
   updateMedia(id: string, input: MediaInput, actor: Actor): Promise<MediaAsset>;
-  publishIfScheduled(id: string, publishedAt: string | null, actor: Actor, note?: string | null): Promise<Article | null>;
+  publishIfScheduled(id: string, expected: ScheduledPublication): Promise<Article | null>;
   publishMedia(ids: string[]): Promise<void>;
   unpublishMedia(ids: string[]): Promise<void>;
   setMediaVariants(id: string, variants: MediaAsset["variants"]): Promise<void>;

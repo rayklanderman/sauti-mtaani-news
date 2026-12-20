@@ -95,12 +95,13 @@ export function validateArticleSeo(article: {
   ogMedia: MediaAsset | null;
 }): SeoFinding[] {
   const findings: SeoFinding[] = [];
-  if (!article.seo.title) findings.push({ level: "warning", message: "No SEO title; the headline will be used." });
-  if (!article.seo.description) findings.push({ level: "warning", message: "No meta description; the standfirst will be used." });
+  if (!article.seo.title?.trim()) findings.push({ level: "warning", message: "No SEO title; the headline will be used." });
+  if (!article.seo.description?.trim()) findings.push({ level: "warning", message: "No meta description; the standfirst will be used." });
   if (article.seo.title && article.seo.title.length > 70) findings.push({ level: "warning", message: "SEO title is longer than 70 characters." });
   if (article.seo.description && article.seo.description.length > 200) findings.push({ level: "warning", message: "Meta description is longer than 200 characters." });
   if (article.seo.noindex) findings.push({ level: "warning", message: "Article is marked noindex." });
-  if (!article.featuredMedia && !article.ogMedia) findings.push({ level: "warning", message: "No cleared photograph; a branded social card will be generated." });
+  if (!article.featuredMedia) findings.push({ level: "warning", message: "Select a representative editorial photograph when one is available." });
+  if (!article.ogMedia?.variants?.og && !article.featuredMedia?.variants?.og) findings.push({ level: "warning", message: "The article uses the branded social card." });
   const image = article.ogMedia ?? article.featuredMedia;
   if (image && image.altText.trim().length < 2) findings.push({ level: "blocking", message: "Social/featured image has no alternative text." });
   return findings;

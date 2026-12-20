@@ -1,3 +1,5 @@
+import { parseNairobiWallTime } from "@/lib/schedule";
+
 export type StudioIntent = "research" | "draft" | "publish" | "schedule" | "update" | "media" | "lead";
 
 export function studioIntent(instruction: string, mode: string): StudioIntent {
@@ -14,7 +16,6 @@ export function studioIntent(instruction: string, mode: string): StudioIntent {
 }
 
 export function scheduledTime(input: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input)) return null;
-  const date = new Date(input + ":00+03:00");
-  return Number.isFinite(date.valueOf()) && date.valueOf() > Date.now() ? date.toISOString() : null;
+  const date = parseNairobiWallTime(input);
+  return date && Date.parse(date) > Date.now() ? date : null;
 }

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 /**
  * Single source of truth for public identity, routes and outbound links.
  * Values are intentionally conservative: nothing here asserts a fact that is
@@ -20,7 +22,9 @@ export const SITE = {
     country: "Kenya",
   },
   contactEmail: "",
-  editorialEmail: "",
+  get editorialEmail() {
+    return publicEditorialEmail(process.env.NEWS_PUBLIC_EDITORIAL_EMAIL);
+  },
   civic: {
     name: "Sauti Mtaani",
     url: "https://www.sautimtaani.site",
@@ -39,14 +43,18 @@ export const SITE = {
 
 export type SiteConfig = typeof SITE;
 
+export function publicEditorialEmail(input: string | undefined): string {
+  const email = input?.trim() ?? "";
+  return /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email) && email.length <= 254
+    ? email
+    : "";
+}
+
 export function siteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "") ||
-    "http://localhost:3000";
-  return raw.replace(/\/+$/, "");
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  return new URL(configured || (process.env.VERCEL_ENV === "production"
+    ? "https://news.sautimtaani.site"
+    : "http://localhost:3000")).origin;
 }
 
 export function absoluteUrl(path: string): string {
@@ -71,22 +79,60 @@ export function canonicalUrl(path: string): string {
   return absoluteUrl(normalized);
 }
 
-/**
- * Resolve an editor-supplied canonical value to a safe absolute URL on the
- * same configured origin. Malformed URLs, unsafe schemes, userinfo and
- * cross-host targets fall back to the page's own self-canonical path, so an
- * unsupported override can never point crawlers off-site or at an invalid
- * location. Returns the fallback canonical when input is absent or invalid.
- */
-export function safeCanonical(input: string | null, fallbackPath: string): string {
-  if (!input) return canonicalUrl(fallbackPath);
+/** Parses and cleans a stored article URL before resolving it against public articles. */
+export function canonicalArticleSlug(input: string | null): string | null {
+  if (!input) return null;
   try {
     const parsed = new URL(input);
-    if (parsed.origin !== new URL(siteUrl()).origin) return canonicalUrl(fallbackPath);
-    return canonicalUrl(parsed.pathname + parsed.search);
+    if (parsed.origin !== siteUrl() || parsed.username || parsed.password) return null;
+    const match = /^\/news\/([a-z0-9]+(?:-[a-z0-9]+)*)\/*$/.exec(parsed.pathname);
+    return match?.[1] ?? null;
   } catch {
-    return canonicalUrl(fallbackPath);
+    return null;
   }
+}
+
+export function safeCanonical(input: string | null, fallbackPath: string): string {
+  const slug = canonicalArticleSlug(input);
+  return canonicalUrl(slug ? "/news/" + slug : fallbackPath);
+}
+
+export const rssAlternate = {
+  types: { "application/rss+xml": [{ url: "/rss.xml", title: "Sauti Mtaani News RSS" }] },
+};
+
+export function archivePath(path: string, page: number): string {
+  return page > 1 ? path + "?page=" + page : path;
+}
+
+export function publicPageMetadata(path: string, title: string, description: string, indexable = true): Metadata {
+  const canonical = canonicalUrl(path);
+  return {
+    title,
+    description,
+    alternates: indexable ? { ...rssAlternate, canonical } : rssAlternate,
+    robots: indexable ? undefined : { index: false, follow: true },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      title,
+      description,
+      siteName: SITE.name,
+      locale: SITE.locale,
+      images: [{ url: "/brand/og-default.jpg", width: 1200, height: 630, alt: SITE.name }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: ["/brand/og-default.jpg"] },
+  };
+}
+
+export function publisherSchema() {
+  return {
+    "@type": "NewsMediaOrganization",
+    "@id": absoluteUrl("/#publisher"),
+    name: SITE.publisher.name,
+    url: canonicalUrl("/"),
+    logo: { "@type": "ImageObject", url: absoluteUrl("/brand/icon-512.png"), width: 512, height: 512 },
+  };
 }
 
 export const PUBLIC_NAV = [

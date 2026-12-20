@@ -1,5 +1,7 @@
 "use client";
 
+import { nairobiWallTime } from "@/lib/schedule";
+
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
@@ -314,11 +316,11 @@ export function ArticleForm({
         </div>
 
         <div className="space-y-3 border border-rule bg-white p-4">
-          <Field label="Schedule for" error={state.errors.scheduledFor}>
+          <Field label="Schedule for (East Africa Time)" error={state.errors.scheduledFor}>
             <input
               type="datetime-local"
               name="scheduledFor"
-              defaultValue={article?.scheduledFor ? article.scheduledFor.slice(0, 16) : ""}
+              defaultValue={article?.scheduledFor ? nairobiWallTime(article.scheduledFor) : ""}
               className="input"
             />
           </Field>

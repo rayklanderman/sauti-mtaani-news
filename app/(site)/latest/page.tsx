@@ -1,43 +1,38 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { ArticleCard } from "@/components/editorial/article-card";
 import { EmptyState, Pagination } from "@/components/ui";
 import { getRepository } from "@/lib/data";
-import { canonicalUrl, absoluteUrl } from "@/lib/site";
+import { archivePath, publicPageMetadata } from "@/lib/site";
 import { parsePageParam } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ page?: string }> }): Promise<Metadata> {
-  const params = await searchParams;
-  const page = parsePageParam(params.page);
-  const title = page > 1 ? `Latest news — page ${page}` : "Latest news";
-  return {
-    title,
-    description: "The most recent reporting from Sauti Mtaani News.",
-    alternates: { canonical: canonicalUrl(page > 1 ? `/latest?page=${page}` : "/latest") },
-    openGraph: {
-      url: absoluteUrl(page > 1 ? `/latest?page=${page}` : "/latest"),
-    },
-  };
-}
-
 const PER_PAGE = 12;
+type Props = { searchParams: Promise<{ page?: string | string[] }> };
 
-export default async function LatestPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const params = await searchParams;
-  const page = parsePageParam(params.page);
+const loadLatest = cache(async (page: number) => {
   const repo = await getRepository();
   const result = await repo.listPublishedArticles({ page, perPage: PER_PAGE, order: "newest" });
-
-  // A valid page number beyond the result set is a genuine 404, never an
-  // empty 200 that duplicates page 1's metadata.
   if (page > result.totalPages) notFound();
+  return result;
+});
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const page = parsePageParam((await searchParams).page);
+  const result = await loadLatest(page);
+  return publicPageMetadata(
+    archivePath("/latest", page),
+    page > 1 ? "Latest news - page " + page : "Latest news",
+    "The most recent reporting from Sauti Mtaani News.",
+    result.total > 0,
+  );
+}
+
+export default async function LatestPage({ searchParams }: Props) {
+  const result = await loadLatest(parsePageParam((await searchParams).page));
 
   return (
     <div className="shell py-8">

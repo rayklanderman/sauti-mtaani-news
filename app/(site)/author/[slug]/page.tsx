@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { ArticleCard } from "@/components/editorial/article-card";
@@ -6,49 +7,41 @@ import { SectionHeading } from "@/components/editorial/section-heading";
 import { EmptyState, Pagination } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { parsePageParam } from "@/lib/utils";
-import { canonicalUrl, absoluteUrl } from "@/lib/site";
+import { archivePath, publicPageMetadata } from "@/lib/site";
 
 const PER_PAGE = 24;
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
+};
+
+const loadAuthor = cache(async (slug: string, page: number) => {
+  const repo = await getRepository();
+  const author = await repo.getAuthorBySlug(slug);
+  if (!author) notFound();
+  const result = await repo.listPublishedArticles({ authorSlug: slug, page, perPage: PER_PAGE, order: "newest" });
+  if (page > result.totalPages) notFound();
+  return { author, result };
+});
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = parsePageParam(pageParam);
-  const author = await (await getRepository()).getAuthorBySlug(slug);
-  if (!author) return { title: "Author not found", robots: { index: false } };
-
-  const hasArticles = (await authorArticleCount(slug)).length > 0;
-  const indexable = hasArticles && page <= 1;
-  return {
-    title: page > 1 ? `${author.name} — page ${page}` : author.name,
-    description: author.bio ?? `Reporting by ${author.name}.`,
-    alternates: { canonical: canonicalUrl(page > 1 ? `/author/${author.slug}?page=${page}` : `/author/${author.slug}`) },
-    openGraph: {
-      url: absoluteUrl(page > 1 ? `/author/${author.slug}?page=${page}` : `/author/${author.slug}`),
-    },
-    ...(!indexable ? { robots: { index: false, follow: false } } : {}),
-  };
-}
-
-async function authorArticleCount(authorSlug: string) {
-  const repo = await getRepository();
-  const { items } = await repo.listPublishedArticles({ authorSlug, perPage: 1, page: 1 });
-  return items;
+  const page = parsePageParam((await searchParams).page);
+  const { author, result } = await loadAuthor(slug, page);
+  const title = author.name;
+  const description = author.bio?.trim() || "Reporting by " + author.name + ".";
+  return publicPageMetadata(
+    archivePath("/author/" + author.slug, page),
+    page > 1 ? title + " - page " + page : title,
+    description,
+    result.total > 0,
+  );
 }
 
 export default async function AuthorPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { page: pageParam } = await searchParams;
-  const page = parsePageParam(pageParam);
-  const repo = await getRepository();
-  const author = await repo.getAuthorBySlug(slug);
-  if (!author) notFound();
-
-  const result = await repo.listPublishedArticles({ authorSlug: slug, page, perPage: PER_PAGE });
-
-  if (page > result.totalPages) notFound();
+  const { author, result } = await loadAuthor(slug, parsePageParam((await searchParams).page));
 
   return (
     <div className="pb-6">

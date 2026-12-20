@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { SITE, siteUrl } from "@/lib/site";
+import { rssAlternate, SITE, siteUrl } from "@/lib/site";
 
 import "./globals.css";
 
@@ -18,37 +18,7 @@ export const metadata: Metadata = {
   creator: SITE.publisher.name,
   publisher: SITE.publisher.name,
   category: "news",
-  alternates: {
-    canonical: "/",
-    types: { "application/rss+xml": [{ url: "/rss.xml", title: "Sauti Mtaani News RSS" }] },
-  },
-  openGraph: {
-    type: "website",
-    siteName: SITE.name,
-    locale: SITE.locale,
-    url: site,
-    title: "Sauti Mtaani News — Governance, Development, Community",
-    description: SITE.description,
-    images: [
-      {
-        url: "/brand/og-default.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Sauti Mtaani News masthead",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Sauti Mtaani News",
-    description: SITE.description,
-    images: ["/brand/og-default.jpg"],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
-  },
+  alternates: rssAlternate,
   icons: {
     icon: [{ url: "/brand/favicon.svg", type: "image/svg+xml" }],
     shortcut: "/brand/favicon.svg",

@@ -102,7 +102,18 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
   const repo = await getRepository();
   const id = studioDraftId(session.id, story, index);
   const existing = await repo.getArticleById(id);
-  if (existing) return existing.id;
+  if (existing) {
+    const [revision] = await repo.listRevisions(id);
+    if (revision) {
+      if (Array.isArray(revision.snapshot.tagIds)) {
+        const stored = new Set(await repo.listArticleTagIds(id));
+        if (revision.snapshot.tagIds.length !== stored.size || revision.snapshot.tagIds.some((tag) => typeof tag !== "string" || !stored.has(tag))) {
+          throw new Error("The draft tag links are incomplete. Open the article editor and save the correct tags.");
+        }
+      }
+      return existing.id;
+    }
+  }
   const { data, totalTokens, model, provider, headline, standfirst, paragraphs, contentJson } = await writeDraft(session, story);
 
   const { category, secondaryCategoryIds } = storySections(await repo.listCategories(), story.categorySlug, story.secondaryCategorySlugs);
@@ -115,13 +126,14 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
 
   const tagNames = [...new Set((data.tags ?? []).map((tag) => tag.trim()).filter(Boolean))].slice(0, 8);
   const existingTags = await repo.listAllTags();
-  const tagIds: string[] = [];
+  const tagIds = new Set<string>();
   for (const name of tagNames) {
     const found = existingTags.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
-    if (found) tagIds.push(found.id);
+    if (found) tagIds.add(found.id);
     else if (["admin", "editor"].includes(actor.role)) {
       const created = await repo.createTag(name, actor).catch(async () => (await repo.listAllTags()).find((tag) => tag.name.toLowerCase() === name.toLowerCase()));
-      if (created) tagIds.push(created.id);
+      if (!created) throw new Error("A draft topic could not be saved.");
+      tagIds.add(created.id);
     }
   }
 
@@ -160,16 +172,9 @@ export async function prepareArticle(actor: Actor, session: ResearchSession, sto
     isFeatured: false,
     isEditorsPick: lead,
     isBreakingCandidate: false,
-    tagIds,
+    tagIds: [...tagIds],
   };
-  let article;
-  try {
-    article = await repo.createArticle(input, "draft", actor, id);
-  } catch (error) {
-    const recovered = await repo.getArticleById(id);
-    if (recovered) return recovered.id;
-    throw error;
-  }
+  const article = await repo.createArticle(input, "draft", actor, id);
   await recordUsage(actor.id, { searches: 0, sources: 0, images: 0, tokens: totalTokens });
   await repo.logAudit({
     actorId: actor.id, actorEmail: actor.email, action: "publishing.article_prepared",

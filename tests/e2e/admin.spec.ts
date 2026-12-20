@@ -69,7 +69,8 @@ test.describe("newsroom", () => {
     });
     await page.locator('input[name="altText"]').fill("A test file");
     await page.getByRole("button", { name: "Upload", exact: true }).click();
-    await expect(page.getByText(/Only JPEG|could not be processed|image file/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/media\?error=/);
+    await expect(page.getByText("Only JPEG, PNG, WebP and AVIF photographs are accepted.", { exact: true })).toBeVisible();
   });
 });
 

@@ -145,6 +145,7 @@ export interface MediaAsset {
     original?: MediaVariant;
   };
   isPublic: boolean;
+  servePrivateDerivatives?: boolean;
   publishedAt: string | null;
   uploadedBy: string | null;
   createdAt: string;
@@ -180,10 +181,12 @@ export interface Article {
   seo: ArticleSeo;
   correctionNote: string | null;
   correctedAt: string | null;
+  editorialModifiedAt?: string | null;
   importSourceUrl: string | null;
   viewCount: number;
   publishedAt: string | null;
   scheduledFor: string | null;
+  scheduledRevision?: number | null;
   createdBy: string | null;
   updatedBy: string | null;
   createdAt: string;
@@ -248,6 +251,7 @@ export interface Revision {
     categoryId: string;
     secondaryCategoryIds?: string[];
     authorId: string | null;
+    tagIds?: string[];
   };
   note: string | null;
   createdBy: string | null;

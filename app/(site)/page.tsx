@@ -1,12 +1,21 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 
 import { ArticleCard } from "@/components/editorial/article-card";
 import { SectionHeading } from "@/components/editorial/section-heading";
 import { CivicBand } from "@/components/site/civic-band";
 import { NewsletterSection } from "@/components/site/newsletter-section";
-import { canonicalUrl, absoluteUrl, SITE } from "@/lib/site";
+import { canonicalUrl, publicPageMetadata, publisherSchema, SITE } from "@/lib/site";
 import { getRepository } from "@/lib/data";
 import type { ArticleView, Category, SiteSettings } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  ...publicPageMetadata("/", SITE.name, SITE.description),
+  title: { absolute: SITE.name },
+  robots: { "max-image-preview": "large" },
+};
 
 const MODULES = [
   { slug: "governance", label: "Governance", description: "Accountability, public leadership, devolution and civic participation." },
@@ -26,7 +35,7 @@ const MODULES = [
 async function loadHome() {
   const repo = await getRepository();
   const [feed, categories, popular, settings] = await Promise.all([
-    repo.listPublishedArticles({ perPage: 48 }),
+    repo.listPublishedArticles({ perPage: 48, order: "newest" }),
     repo.listCategories(),
     repo.listPublishedArticles({ order: "views", perPage: 5 }),
     repo.getSettings(),
@@ -134,11 +143,14 @@ export default async function HomePage() {
 
   if (!items.length) return <LaunchState categories={categories} settings={settings} />;
 
-  const lead = items.find((item) => item.isEditorsPick) ?? items.find((item) => item.isFeatured) ?? items[0]!;
+  const lead = items[0]!;
+  const nonce = (await headers()).get("x-nonce");
 
-  const rail = items.slice(1, 5);
-  const moreRecent = items.slice(5, 11);
   const editorsPicks = items.filter((item) => item.isEditorsPick && item.id !== lead.id).slice(0, 3);
+  const picked = new Set(editorsPicks.map(({ id }) => id));
+  const recent = items.slice(1).filter(({ id }) => !picked.has(id));
+  const rail = recent.slice(0, 4);
+  const moreRecent = recent.slice(4, 10);
   const popularItems = data.popular.items.filter((item) => item.viewCount > 0).slice(0, 5);
 
   const priority = (item: ArticleView) => (item.isEditorsPick ? 2 : item.isFeatured ? 1 : 0);
@@ -158,23 +170,15 @@ export default async function HomePage() {
       <section className="shell pt-6 pb-10 sm:pt-8">
         <script
           type="application/ld+json"
+          nonce={nonce ?? undefined}
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "WebSite",
               name: SITE.name,
               url: canonicalUrl("/"),
-              potentialAction: {
-                "@type": "SearchAction",
-                target: canonicalUrl("/search?q={search_term_string}"),
-                "query-input": "required name=search_term_string",
-              },
-              publisher: {
-                "@type": "NewsMediaOrganization",
-                name: SITE.publisher.name,
-                url: absoluteUrl("/"),
-                logo: { "@type": "ImageObject", url: absoluteUrl("/brand/icon-512.png"), width: 512, height: 512 },
-              },
+              inLanguage: SITE.language,
+              publisher: publisherSchema(),
             }).replace(/</g, "\\u003c"),
           }}
         />

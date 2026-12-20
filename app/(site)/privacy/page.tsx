@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/site";
 
 import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Privacy notice",
-  description: "What Sauti Mtaani News collects, why, how long it is kept and how to exercise your data rights.",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = publicPageMetadata("/privacy", "Privacy notice", "How Sauti Mtaani News uses and protects readers’ information.");
 
 export default function PrivacyPage() {
   return (

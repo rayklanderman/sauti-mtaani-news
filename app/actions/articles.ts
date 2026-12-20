@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { resolveArticleCanonical } from "@/lib/article-seo";
+import { deriveContent } from "@/lib/articles/derive";
 import { requireActor } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
 import type { ArticleInput } from "@/lib/data/types";
-import { collectMediaIds, publishArticleById, withdrawMediaAssets } from "@/lib/publishing";
+import { collectMediaIds, publishArticleById, revalidateArticleChange, validateForPublication, withdrawMediaAssets } from "@/lib/publishing";
 import type { RichTextDoc } from "@/lib/types";
 import { articleFormSchema, fieldErrors, richTextSchema } from "@/lib/validation/schemas";
 
@@ -83,13 +85,39 @@ export async function saveArticleAction(
     isFeatured: values.isFeatured,
     isEditorsPick: values.isEditorsPick,
     isBreakingCandidate: values.isBreakingCandidate,
-    tagIds: formData.getAll("tagIds").map(String).filter(Boolean),
+    tagIds: [...new Set(formData.getAll("tagIds").map(String).filter(Boolean))],
   };
 
   try {
     const repo = await getRepository();
     const sections = await repo.listCategories();
     const current = values.id ? await repo.getArticleById(values.id) : null;
+    const previousTagIds = current?.status === "published" ? await repo.listArticleTagIds(current.id) : [];
+    if (values.id && !current) return { ...EMPTY, message: "That article no longer exists." };
+    if (intent === "delete" && current) {
+      await repo.deleteArticle(current.id, actor);
+      await withdrawMediaAssets(collectMediaIds(current));
+      await revalidateArticleChange(repo, current, null, previousTagIds);
+      revalidatePath("/admin/articles");
+      redirect("/admin/articles");
+    }
+    if (intent === "archive" && current) {
+      const archived = await repo.setArticleStatus(current.id, "archived", actor, { note: "Archived" });
+      await withdrawMediaAssets(collectMediaIds(current));
+      await revalidateArticleChange(repo, current, archived, previousTagIds);
+      revalidatePath("/admin/articles");
+      redirect("/admin/articles/" + current.id + "/edit?saved=archive");
+    }
+    if (intent === "schedule" && (!values.scheduledFor || Date.parse(values.scheduledFor) <= Date.now()
+      || (current && !["draft", "review", "scheduled"].includes(current.status)))) {
+      return { errors: { scheduledFor: "Choose a future publication time in East Africa Time for an unpublished article." }, message: null };
+    }
+    if (input.seo.canonicalUrl && input.seo.canonicalUrl !== current?.seo.canonicalUrl) {
+      const canonical = await resolveArticleCanonical({ slug: input.slug, seo: input.seo }, (slug) => repo.getPublishedArticleBySlug(slug));
+      if (["invalid", "unavailable", "chain"].includes(canonical.reason)) {
+        return { errors: { canonicalUrl: "Use the canonical URL of this article or a directly published, indexable story." }, message: null };
+      }
+    }
     if (!["archive", "delete"].includes(intent)) {
       const active = new Set(sections.filter(({ slug }) => slug !== "latest-news").map(({ id }) => id));
       if (!active.has(input.categoryId)) return { errors: { categoryId: "Choose an active editorial section." }, message: null };
@@ -97,10 +125,9 @@ export async function saveArticleAction(
         return { errors: { secondaryCategoryIds: "Choose active editorial sections." }, message: null };
       }
     }
-    const changedSections = new Set([input.categoryId, ...(input.secondaryCategoryIds ?? []),
-      current?.categoryId, ...(current?.secondaryCategoryIds ?? [])]);
-    function revalidateSections() {
-      for (const section of sections.filter(({ id }) => changedSections.has(id))) revalidatePath("/section/" + section.slug);
+    if (current?.status === "published") {
+      const checks = await validateForPublication({ ...current, ...input, ...deriveContent(input.contentJson) }, repo);
+      if (checks.blocking.length) return { ...EMPTY, message: checks.blocking.join(" ") };
     }
     let article = values.id
       ? await repo.updateArticle(values.id, input, actor)
@@ -111,43 +138,25 @@ export async function saveArticleAction(
     }
 
     if (intent === "schedule") {
-      if (!values.scheduledFor) {
-        return { errors: { scheduledFor: "Choose a date and time for publication." }, message: null };
-      }
+      const checks = await validateForPublication(article, repo);
+      if (checks.blocking.length) return { ...EMPTY, message: checks.blocking.join(" ") };
       article = await repo.setArticleStatus(article.id, "scheduled", actor, {
         scheduledFor: values.scheduledFor,
+        expectedUpdatedAt: article.updatedAt,
         note: "Scheduled from the newsroom",
       });
     }
 
-    if (intent === "publish") {
-      // Same shared service as the Publishing Studio: validates media rights
-      // and duplicates, promotes media, then publishes and verifies the URL.
+    if (intent === "publish" || article.status === "published") {
       await publishArticleById(article.id, actor);
       article = (await repo.getArticleById(article.id)) ?? article;
-      revalidatePath(`/news/${article.slug}`);
+      const currentMedia = new Set(collectMediaIds(article));
+      if (current) await withdrawMediaAssets(collectMediaIds(current).filter((id) => !currentMedia.has(id)));
     }
 
-    if (intent === "archive") {
-      await withdrawMediaAssets(collectMediaIds(article));
-      article = await repo.setArticleStatus(article.id, "archived", actor, { note: "Archived" });
-      revalidatePath(`/news/${article.slug}`);
-    }
-
-    if (intent === "delete") {
-      await repo.deleteArticle(article.id, actor);
-      revalidatePath("/admin/articles");
-      revalidatePath("/");
-      revalidatePath("/latest");
-      revalidateSections();
-      redirect("/admin/articles");
-    }
-
+    await revalidateArticleChange(repo, current, article, previousTagIds);
     revalidatePath("/admin/articles");
-    revalidatePath("/");
-    revalidatePath("/latest");
-    revalidateSections();
-    redirect(`/admin/articles/${article.id}/edit?saved=${encodeURIComponent(intent)}`);
+    redirect("/admin/articles/" + article.id + "/edit?saved=" + encodeURIComponent(intent));
   } catch (error) {
     if (isRedirect(error)) throw error;
     console.error("[articles] save failed", error);

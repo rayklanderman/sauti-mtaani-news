@@ -1,9 +1,7 @@
 import { ImageResponse } from "next/og";
 
 import { getRepository } from "@/lib/data";
-import { mediaUrl } from "@/lib/content/media-url";
 import { truncate } from "@/lib/ai/editorial";
-import { absoluteUrl, SITE } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -15,19 +13,10 @@ export const revalidate = 3600;
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  let headline: string = SITE.name;
-  let category = "Latest";
-  let photoUrl: string | null = null;
-  try {
-    const article = await (await getRepository()).getPublishedArticleBySlug(slug);
-    if (!article) return new Response("Not found", { status: 404 });
-    headline = article.headline;
-    category = article.category.name;
-    const variant = mediaUrl(article.ogMedia ?? article.featuredMedia, "og");
-    photoUrl = variant ? absoluteUrl(variant) : null;
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
+  const article = await (await getRepository()).getPublishedArticleBySlug(slug);
+  if (!article) return new Response("Not found", { status: 404 });
+  const { headline } = article;
+  const category = article.category.name;
 
   return new ImageResponse(
     (
@@ -43,16 +32,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
           position: "relative",
         }}
       >
-        {photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={photoUrl}
-            alt=""
-            width={1200}
-            height={630}
-            style={{ position: "absolute", inset: 0, objectFit: "cover", opacity: 0.35 }}
-          />
-        ) : null}
         <div
           style={{
             display: "flex",
@@ -61,7 +40,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
             width: "100%",
             height: "100%",
             padding: "56px 64px",
-            background: photoUrl ? "linear-gradient(to top, rgba(6,23,45,0.92) 30%, rgba(6,23,45,0.35))" : "transparent",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>

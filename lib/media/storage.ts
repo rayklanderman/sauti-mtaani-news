@@ -161,6 +161,21 @@ export async function promoteMediaFiles(asset: MediaAsset, scopedEditorialUse = 
   return next;
 }
 
+export async function verifyScheduledDerivatives(asset: MediaAsset, scopedEditorialUse: boolean): Promise<void> {
+  assertPromotable(asset, scopedEditorialUse);
+  if (asset.isPublic) return;
+  if (!asset.variants.hero || !asset.variants.og) throw new Error("Required image derivatives are missing.");
+  for (const variant of Object.values(asset.variants)) {
+    if (!variant) continue;
+    if (resolveDataSource() === "filesystem") {
+      await fs.access(safeJoin(mediaRoot(), variant.path));
+    } else {
+      const { data, error } = await requireAdmin().storage.from(PRIVATE_BUCKET).download(variant.path);
+      if (error || !data) throw new Error("A required image derivative could not be opened.");
+    }
+  }
+}
+
 export async function removePublicDerivatives(asset: MediaAsset): Promise<void> {
   if (resolveDataSource() !== "supabase") return;
   const admin = requireAdmin();

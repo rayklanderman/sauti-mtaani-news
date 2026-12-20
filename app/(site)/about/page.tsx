@@ -1,15 +1,10 @@
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/site";
 import Link from "next/link";
 
 import { CivicBand } from "@/components/site/civic-band";
 import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "About, editorial standards and corrections",
-  description:
-    "Who publishes Sauti Mtaani News, how reporting is sourced and verified, our corrections policy, and how publication affiliations are disclosed.",
-  alternates: { canonical: "/about" },
-};
+export const metadata = publicPageMetadata("/about", "About Sauti Mtaani News", "Meet the newsroom and read our editorial standards and corrections policy.");
 
 export default function AboutPage() {
   return (

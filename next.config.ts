@@ -25,6 +25,12 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "26mb",
     },
   },
+  async rewrites() {
+    return [
+      { source: "/sitemap-:file(\\d+).xml", destination: "/sitemap/:file.xml" },
+      { source: "/news-sitemap-:file(\\d+).xml", destination: "/news-sitemap/:file.xml" },
+    ];
+  },
   async headers() {
     return [
       {

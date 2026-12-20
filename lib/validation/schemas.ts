@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { parseNairobiWallTime } from "@/lib/schedule";
+import { canonicalArticleSlug } from "@/lib/site";
+
 export const slugSchema = z
   .string()
   .trim()
@@ -50,10 +53,8 @@ export const articleFormSchema = z.object({
     .string()
     .trim()
     .max(2048)
-    .refine(
-      (value) => value === "" || /^https:\/\/[^\s]+$/i.test(value),
-      "Canonical URLs must be absolute HTTPS URLs.",
-    )
+    .refine((value) => !value || /^https:\/\/[^\s]+$/i.test(value) || Boolean(canonicalArticleSlug(value)),
+      "Canonical URLs must be absolute article URLs.")
     .transform((value) => (value ? value : null)),
   noindex: checkbox,
   correctionNote: optionalText(1000),
@@ -64,7 +65,13 @@ export const articleFormSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value ? new Date(value).toISOString() : null)),
+    .transform((value, context) => {
+      if (!value) return null;
+      const date = parseNairobiWallTime(value);
+      if (date) return date;
+      context.addIssue({ code: "custom", message: "Enter a valid time in East Africa Time." });
+      return z.NEVER;
+    }),
 });
 
 export type ArticleFormValues = z.infer<typeof articleFormSchema>;

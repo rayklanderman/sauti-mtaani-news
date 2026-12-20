@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
+
+import { canonicalArticleSlug } from "@/lib/site";
 import path from "node:path";
 
 import { DEFAULT_AUTHORS, DEFAULT_CATEGORIES, DEFAULT_SETTINGS, DEFAULT_TAGS } from "@/content/defaults";
@@ -30,6 +32,9 @@ import type {
   AdminArticleQuery,
   ArticleInput,
   ArticleListQuery,
+  DiscoveryArticle,
+  DiscoveryQuery,
+  ScheduledPublication,
   AuthorInput,
   BreakingInput,
   CategoryInput,
@@ -294,7 +299,7 @@ function paginated<T>(items: T[], page = 1, perPage = 12): Paginated<T> {
 async function listPublishedArticles(query: ArticleListQuery = {}): Promise<Paginated<ArticleView>> {
   const store = readStore();
   const filtered = sortArticles(
-    store.articles.filter((article) => isPublished(article) && matchesQuery(article, store, query)),
+    store.articles.filter((article) => isPublished(article, query.asOf ? Date.parse(query.asOf) : undefined) && matchesQuery(article, store, query)),
     query.order,
   );
   const result = paginated(filtered, query.page ?? 1, query.perPage ?? 12);
@@ -306,6 +311,19 @@ async function getPublishedArticleBySlug(slug: string): Promise<ArticleView | nu
   const article = store.articles.find((item) => item.slug === slug);
   if (!article || !isPublished(article)) return null;
   return decorate(store, article);
+}
+
+async function listCanonicalDependents(slug: string): Promise<string[]> {
+  return readStore().articles
+    .filter((article) => article.slug !== slug && isPublished(article) && canonicalArticleSlug(article.seo.canonicalUrl) === slug)
+    .map((article) => article.slug);
+}
+
+async function isMediaInPublishedArticle(id: string): Promise<boolean> {
+  return readStore().articles.some((article) => isPublished(article) && (
+    article.featuredMediaId === id || article.seo.ogMediaId === id
+    || (article.contentJson.content ?? []).some((node) => node.type === "figure" && node.attrs?.mediaId === id)
+  ));
 }
 
 async function listRelatedArticles(article: ArticleView, limit = 3): Promise<ArticleView[]> {
@@ -324,6 +342,31 @@ async function listRelatedArticles(article: ArticleView, limit = 3): Promise<Art
     .sort((a, b) => b.score - a.score || (b.candidate.publishedAt ?? "").localeCompare(a.candidate.publishedAt ?? ""));
 
   return scored.slice(0, limit).map((entry) => decorate(store, entry.candidate));
+}
+
+async function listDiscoveryArticles({ asOf, since, after, includeTags }: DiscoveryQuery): Promise<DiscoveryArticle[]> {
+  const store = readStore();
+  const at = Date.parse(asOf);
+  const oldest = since ? Date.parse(since) : -Infinity;
+  const cursor = after ? Date.parse(after.publishedAt) : Infinity;
+  const articles = store.articles.filter((article) => {
+    if (!isPublished(article, at) || !article.publishedAt) return false;
+    const timestamp = Date.parse(article.publishedAt);
+    return timestamp >= oldest && (timestamp < cursor || (timestamp === cursor && Boolean(after && article.id < after.id)));
+  });
+  articles.sort((a, b) => Date.parse(b.publishedAt!) - Date.parse(a.publishedAt!) || b.id.localeCompare(a.id));
+  return articles.slice(0, 100).map((article) => ({
+    id: article.id,
+    slug: article.slug,
+    headline: article.headline,
+    publishedAt: article.publishedAt!,
+    editorialModifiedAt: article.editorialModifiedAt ?? null,
+    seo: { canonicalUrl: article.seo.canonicalUrl, noindex: article.seo.noindex },
+    categoryId: article.categoryId,
+    secondaryCategoryIds: article.secondaryCategoryIds ?? [],
+    authorId: article.authorId,
+    tagIds: includeTags ? store.articleTags.filter((link) => link.articleId === article.id).map((link) => link.tagId) : [],
+  }));
 }
 
 async function listPublishedSlugs() {
@@ -460,10 +503,18 @@ function buildArticle(
 
   const derived = deriveContent(input.contentJson);
   const timestamp = now();
-  const scheduledFor = status === "scheduled" ? (input.scheduledFor ?? existing?.scheduledFor ?? null) : null;
+  const scheduledFor = status === "scheduled" ? (existing?.scheduledFor ?? input.scheduledFor ?? null) : null;
   if (status === "scheduled" && !scheduledFor) {
     throw new ValidationError("Choose a publication time before scheduling an article.");
   }
+
+  const changed = existing?.status === "published" && (
+    existing.headline !== input.headline || existing.standfirst !== input.standfirst
+    || existing.editorialDisclosure !== input.editorialDisclosure || existing.featuredMediaId !== input.featuredMediaId
+    || existing.correctionNote !== input.correctionNote || existing.categoryId !== input.categoryId
+    || existing.authorId !== input.authorId || JSON.stringify(existing.secondaryCategoryIds ?? []) !== JSON.stringify(secondaryCategoryIds)
+    || JSON.stringify(existing.contentJson) !== JSON.stringify(input.contentJson)
+  );
 
   return {
     id: existing?.id ?? randomUUID(),
@@ -485,12 +536,16 @@ function buildArticle(
     isBreakingCandidate: input.isBreakingCandidate,
     seo: input.seo,
     correctionNote: input.correctionNote,
-    correctedAt: input.correctionNote ? (existing?.correctedAt ?? timestamp) : null,
+    correctedAt: input.correctionNote
+      ? (existing?.correctionNote === input.correctionNote ? existing.correctedAt : timestamp)
+      : null,
+    editorialModifiedAt: changed ? timestamp : existing?.editorialModifiedAt ?? null,
     importSourceUrl: input.importSourceUrl ?? existing?.importSourceUrl ?? null,
     viewCount: existing?.viewCount ?? 0,
     publishedAt:
       status === "published" ? (existing?.publishedAt ?? timestamp) : (existing?.publishedAt ?? null),
     scheduledFor,
+    scheduledRevision: existing?.scheduledRevision ?? null,
     createdBy: existing?.createdBy ?? actor.id,
     updatedBy: actor.id,
     createdAt: existing?.createdAt ?? timestamp,
@@ -566,17 +621,20 @@ async function setArticleStatus(
     if (opts.expectedUpdatedAt && opts.expectedUpdatedAt !== existing.updatedAt) {
       throw new ValidationError("The article changed. Review the latest draft before approving it.");
     }
-    if (status === "scheduled" && !(opts.scheduledFor ?? existing.scheduledFor)) {
-      throw new ValidationError("Choose a publication time before scheduling an article.");
+    const schedule = opts.scheduledFor ?? existing.scheduledFor;
+    if (status === "scheduled" && (!schedule || !(Date.parse(schedule) > Date.now()) || !["draft", "review", "scheduled"].includes(existing.status))) {
+      throw new ValidationError("Choose a future publication time in East Africa Time for an unpublished article.");
     }
 
+    const revision = nextRevisionNo(store, id);
     const timestamp = now();
     const updated: Article = {
       ...existing,
       status,
       publishedAt:
         status === "published" ? (opts.publishedAt ?? existing.publishedAt ?? timestamp) : existing.publishedAt,
-      scheduledFor: status === "scheduled" ? (opts.scheduledFor ?? existing.scheduledFor) : status === "published" ? null : existing.scheduledFor,
+      scheduledFor: status === "scheduled" ? schedule : status === "published" ? null : existing.scheduledFor,
+      scheduledRevision: status === "scheduled" ? revision : null,
       updatedAt: timestamp,
       updatedBy: actor.id,
     };
@@ -585,7 +643,7 @@ async function setArticleStatus(
     store.revisions.push({
       id: randomUUID(),
       articleId: id,
-      revisionNo: nextRevisionNo(store, id),
+      revisionNo: revision,
       snapshot: snapshotOf(updated),
       note: opts.note ?? `Status changed to ${status}`,
       createdBy: actor.id,
@@ -719,36 +777,39 @@ async function unpublishMedia(ids: string[]): Promise<void> {
   });
 }
 
-async function publishIfScheduled(
-  id: string,
-  publishedAt: string | null,
-  actor: Actor,
-  note: string | null = "Published by the scheduler",
-): Promise<Article | null> {
+async function publishIfScheduled(id: string, expected: ScheduledPublication): Promise<Article | null> {
   return mutate((store) => {
     const existing = store.articles.find((article) => article.id === id);
-    if (!existing) throw new NotFoundError("That article no longer exists.");
-    if (existing.status !== "scheduled") return null;
+    const revision = nextRevisionNo(store, id);
+    if (!existing || existing.status !== "scheduled" || existing.scheduledFor !== expected.scheduledFor
+      || !(Date.parse(expected.scheduledFor) <= Date.now()) || existing.updatedAt !== expected.expectedUpdatedAt
+      || existing.scheduledRevision !== expected.revision || revision !== expected.revision + 1) return null;
+
+    const assets = expected.media.map(({ id, updatedAt }) => store.media.find((asset) => asset.id === id && asset.updatedAt === updatedAt));
+    if (assets.some((asset) => !asset)) return null;
 
     const timestamp = now();
+    for (const asset of assets) {
+      if (asset && !asset.isPublic) Object.assign(asset, { isPublic: true, publishedAt: timestamp, updatedAt: timestamp });
+    }
     const updated: Article = {
       ...existing,
       status: "published",
-      publishedAt: publishedAt ?? timestamp,
+      publishedAt: existing.publishedAt ?? timestamp,
       scheduledFor: null,
+      scheduledRevision: null,
       updatedAt: timestamp,
-      updatedBy: actor.id,
+      updatedBy: null,
     };
 
     store.articles = store.articles.map((article) => (article.id === id ? updated : article));
     store.revisions.push({
-      id: randomUUID(),
-      articleId: id,
-      revisionNo: nextRevisionNo(store, id),
-      snapshot: snapshotOf(updated),
-      note,
-      createdBy: actor.id,
-      createdAt: timestamp,
+      id: randomUUID(), articleId: id, revisionNo: revision, snapshot: snapshotOf(updated),
+      note: "Published by the server scheduler", createdBy: null, createdAt: timestamp,
+    });
+    store.audit.push({
+      id: nextAuditId(store), actorId: null, actorEmail: "scheduler", action: "article.publish_scheduled",
+      entityType: "article", entityId: id, summary: "Scheduled article published", metadata: {}, createdAt: timestamp,
     });
     return updated;
   });
@@ -1121,7 +1182,10 @@ export const filesystemRepository: NewsRepository = {
   getSettings,
   listPublishedArticles,
   getPublishedArticleBySlug,
+  listCanonicalDependents,
+  isMediaInPublishedArticle,
   listRelatedArticles,
+  listDiscoveryArticles,
   listPublishedSlugs,
   listCategories,
   getCategoryBySlug,
