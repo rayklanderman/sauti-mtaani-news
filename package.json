@@ -9,7 +9,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "tsx scripts/republish-rono-feature.ts",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
