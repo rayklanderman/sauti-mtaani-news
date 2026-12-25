@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ExternalLink, Play } from "lucide-react";
 
 import { visibleBodyNodes } from "@/lib/content/figure-dedup";
-import { isExternalHref, safeHref, extractYouTubeId, extractVimeoId } from "@/lib/content/links";
+import { isExternalHref, safeHref, youtubeEmbedUrl, extractVimeoId } from "@/lib/content/links";
 import type { RichTextDoc, RichTextNode, StatItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -155,15 +155,15 @@ function renderEmbed(node: RichTextNode): ReactNode {
   const title = typeof attrs.title === "string" ? attrs.title : "Embedded media";
   const caption = typeof attrs.caption === "string" ? attrs.caption : null;
 
-  const youtubeId = extractYouTubeId(url);
+  const youtubeUrl = youtubeEmbedUrl(url);
   const vimeoId = extractVimeoId(url);
 
-  if (youtubeId) {
+  if (youtubeUrl) {
     return (
       <figure className="my-8">
         <div className="relative aspect-video w-full overflow-hidden bg-navy">
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
+            src={youtubeUrl}
             title={title}
             loading="lazy"
             allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"

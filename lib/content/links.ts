@@ -40,6 +40,18 @@ export function extractYouTubeId(value: string): string | null {
   }
 }
 
+/** Builds a privacy-enhanced player URL with a validated YouTube start time. */
+export function youtubeEmbedUrl(value: string): string | null {
+  const id = extractYouTubeId(value);
+  if (!id) return null;
+
+  const { searchParams } = new URL(value);
+  const time = searchParams.get("start") ?? searchParams.get("t");
+  const seconds = time && /^\d+s?$/.test(time) ? Number.parseInt(time, 10) : 0;
+  const base = `https://www.youtube-nocookie.com/embed/${id}`;
+  return Number.isSafeInteger(seconds) && seconds > 0 ? `${base}?start=${seconds}` : base;
+}
+
 function validateId(value: string | null | undefined): string | null {
   if (!value) return null;
   return /^[A-Za-z0-9_-]{6,20}$/.test(value) ? value : null;
