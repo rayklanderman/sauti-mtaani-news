@@ -302,6 +302,13 @@ function renderNode(node: RichTextNode, index: number): ReactNode {
         </Tag>
       );
     }
+    case "evidenceCard":
+      return (
+        <aside key={index} data-evidence-card
+          className="my-5 min-w-0 break-words border border-rule border-l-4 border-l-orange bg-cream px-4 py-4 font-sans text-[15px] leading-relaxed text-navy sm:px-5 [&_p]:mb-2 [&_p:last-child]:mb-0">
+          {node.content?.map((child, childIndex) => renderNode(child, childIndex))}
+        </aside>
+      );
     case "blockquote":
       return (
         <blockquote

@@ -20,6 +20,12 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 
 export const revalidate = 0;
 
+const RONO_FEATURE = "esther-passaris-builds-home-elias-kibet-rono-family-kericho";
+const RONO_EARLIER_COVERAGE = [
+  "passaris-issues-final-ultimatum-to-governor-sakaja-over-boys-death-in-nairobi-sewer",
+  "passaris-nairobi-county-compensation-elias-kibet-rono",
+];
+
 type PageProps = { params: Promise<{ slug: string }> };
 
 const loadArticle = cache(async (slug: string) => {
@@ -34,6 +40,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { article, canonical } = await loadArticle((await params).slug);
   const { title, description } = articleTextMetadata(article);
   const image = previewImage(article);
+  const socialTitle = article.slug === RONO_FEATURE
+    ? "What Bloggers Left Out About Esther Passaris and Baby Elias’s Home"
+    : title;
 
   return {
     title,
@@ -43,7 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     robots: article.seo.noindex ? { index: false, follow: true } : { "max-image-preview": "large" },
     openGraph: {
       type: "article",
-      title,
+      title: socialTitle,
       description,
       url: canonical,
       siteName: SITE.name,
@@ -56,7 +65,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: socialTitle,
       description,
       images: [{ url: image.url, alt: image.alt, width: image.width, height: image.height }],
     },
@@ -68,16 +77,23 @@ export default async function ArticlePage({ params }: PageProps) {
   const repo = await getRepository();
   const { article, canonical } = await loadArticle(slug);
 
+  const ronoFeature = article.slug === RONO_FEATURE;
   const [relatedAll, latest, settings, nonce] = await Promise.all([
-    repo.listRelatedArticles(article, 6),
-    repo.listPublishedArticles({ categorySlug: article.category.slug, perPage: 5, excludeId: article.id }),
+    ronoFeature
+      ? Promise.all(RONO_EARLIER_COVERAGE.map((earlierSlug) => repo.getPublishedArticleBySlug(earlierSlug)))
+        .then((items) => items.filter((item) => item !== null))
+      : repo.listRelatedArticles(article, 6),
+    ronoFeature
+      ? Promise.resolve({ items: [] })
+      : repo.listPublishedArticles({ categorySlug: article.category.slug, perPage: 5, excludeId: article.id }),
     repo.getSettings(),
     headers().then((list) => list.get("x-nonce")),
   ]);
 
   // Related reporting must not repeat the sidebar's "More from…" stories.
-  const sidebarIds = new Set(latest.items.map((item) => item.id));
-  const related = relatedAll.filter((item) => !sidebarIds.has(item.id)).slice(0, 3);
+  const sidebarArticles = ronoFeature ? relatedAll : latest.items;
+  const sidebarIds = new Set(sidebarArticles.map((item) => item.id));
+  const related = ronoFeature ? [] : relatedAll.filter((item) => !sidebarIds.has(item.id)).slice(0, 3);
 
   const photos = editorialImages(article);
   const image = mediaSrcSet(article.featuredMedia);
@@ -151,7 +167,7 @@ export default async function ArticlePage({ params }: PageProps) {
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="min-w-0 lg:col-span-8">
               <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {[article.category, ...(article.secondaryCategories ?? [])].map((section) => (
+                {(ronoFeature ? [article.category] : [article.category, ...(article.secondaryCategories ?? [])]).map((section) => (
                   <Link key={section.id} href={"/section/" + section.slug} className="kicker hover:underline">{section.name}</Link>
                 ))}
               </div>
@@ -307,21 +323,21 @@ export default async function ArticlePage({ params }: PageProps) {
             </div>
 
             <aside className="space-y-8 lg:col-span-4 lg:self-start lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pb-2 lg:pr-2">
+              {(!ronoFeature || sidebarArticles.length > 0) && (
                 <div>
-                  <SectionHeading title={`More from ${article.category.name}`} href={`/section/${article.category.slug}`} />
+                  <SectionHeading title={ronoFeature ? "Earlier coverage" : "More from " + article.category.name}
+                    href={ronoFeature ? undefined : "/section/" + article.category.slug} />
                   <div className="mt-4 space-y-4">
-                    {latest.items.length ? (
-                      latest.items.slice(0, 4).map((item) => (
-                        <ArticleCard key={item.id} article={item} variant="horizontal" />
-                      ))
-                    ) : (
-                      <p className="text-[13px] leading-6 text-ink-muted">
-                        No other stories in this section yet.
-                      </p>
+                    {sidebarArticles.length ? sidebarArticles.slice(0, 4).map((item) => (
+                      <ArticleCard key={item.id} article={item} variant="horizontal" />
+                    )) : (
+                      <p className="text-[13px] leading-6 text-ink-muted">No other stories in this section yet.</p>
                     )}
                   </div>
                 </div>
+              )}
 
+              {!ronoFeature && (
                 <div className="border border-rule bg-cream p-4">
                   <p className="kicker">The civic record</p>
                   <p className="mt-2 text-[13px] leading-6 text-ink-muted">
@@ -346,6 +362,7 @@ export default async function ArticlePage({ params }: PageProps) {
                     How the rankings work
                   </a>
                 </div>
+              )}
             </aside>
           </div>
         </div>

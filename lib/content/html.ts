@@ -129,6 +129,8 @@ function renderNode(node: RichTextNode): string {
       const level = Math.min(3, Math.max(2, Number(node.attrs?.level ?? 2)));
       return `<h${level}>${inlineToHtml(node.content)}</h${level}>`;
     }
+    case "evidenceCard":
+      return "<aside data-evidence-card>" + (node.content ?? []).map(renderNode).join("") + "</aside>";
     case "blockquote":
       return `<blockquote>${(node.content ?? []).map(renderNode).join("")}</blockquote>`;
     case "pullquote": {

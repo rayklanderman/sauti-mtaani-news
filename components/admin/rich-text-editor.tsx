@@ -6,7 +6,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useState } from "react";
 
-import { Embed, Figure, Pullquote, Stats } from "@/components/admin/editor-nodes";
+import { Embed, EvidenceCard, Figure, Pullquote, Stats } from "@/components/admin/editor-nodes";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { mediaUrl } from "@/lib/content/media-url";
 import type { MediaAsset, RichTextDoc, StatItem } from "@/lib/types";
@@ -60,6 +60,7 @@ export function RichTextEditor({
       Embed,
       Stats,
       Pullquote,
+      EvidenceCard,
     ],
     content: parseDoc(initialJson),
     editorProps: {

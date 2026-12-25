@@ -62,6 +62,19 @@ export const Embed = Node.create({
   },
 });
 
+export const EvidenceCard = Node.create({
+  name: "evidenceCard",
+  group: "block",
+  content: "paragraph+",
+  defining: true,
+  parseHTML() {
+    return [{ tag: "aside[data-evidence-card]" }];
+  },
+  renderHTML() {
+    return ["aside", { "data-evidence-card": "" }, 0];
+  },
+});
+
 export const Stats = Node.create({
   name: "stats",
   group: "block",
