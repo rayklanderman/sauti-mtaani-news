@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { title, description } = articleTextMetadata(article);
   const image = previewImage(article);
   const socialTitle = article.slug === RONO_FEATURE
-    ? "What Bloggers Left Out About Esther Passaris and Baby Elias’s Home"
+    ? "Bloggers Got It Wrong! How Esther Passaris Built Baby Elias's Family a Three-Bedroom Home"
     : title;
 
   return {

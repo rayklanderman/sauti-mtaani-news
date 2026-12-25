@@ -26,7 +26,7 @@ function csp(nonce: string, allowExternalImages = false): string {
     allowExternalImages ? "img-src 'self' data: blob: https:" : "img-src 'self' data: blob: https://*.supabase.co",
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
-    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://platform.twitter.com/embed/Tweet.html",
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     ...(dev ? [] : ["upgrade-insecure-requests"]),

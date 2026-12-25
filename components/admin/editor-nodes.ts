@@ -46,7 +46,7 @@ export const Embed = Node.create({
   group: "block",
   atom: true,
   addAttributes() {
-    return { provider: { default: "youtube" }, url: { default: "" }, title: { default: "" }, caption: { default: "" } };
+    return { provider: { default: "youtube" }, url: { default: "" }, title: { default: "" }, caption: { default: "" }, showOriginal: { default: false } };
   },
   parseHTML() {
     return [{ tag: "div[data-embed]" }];

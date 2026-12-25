@@ -1,21 +1,12 @@
 {
-  "headline": "What the Bloggers Left Out: How Esther Passaris Built a Home for Baby Elias's Family",
-  "standfirst": "As five-year-old Elias Kibet Rono was laid to rest in Kericho, his family received a furnished three-bedroom home. Behind its construction was Esther Passaris, her contractor Oris, and support from President William Ruto and friends. The burial recordings tell a fuller story than several widely circulated social media posts.",
-  "seoTitle": "How Esther Passaris Built a Home for Baby Elias's Family",
-  "seoDescription": "Esther Passaris commissioned a three-bedroom home for Elias Kibet Rono's family in Kericho. Burial footage reveals how the project came together and who helped.",
-  "feature": "8efc3243-074f-43d4-a35e-bf556ae9cc02",
+  "headline": "Bloggers Got It Wrong! How Esther Passaris Built a Three-Bedroom Home for Baby Elias's Family",
+  "standfirst": "Several bloggers credited Geoffrey Mosiria with delivering a three-bedroom home for the family of five-year-old Elias Kibet Rono. Yet it was Nairobi Woman Representative Esther Passaris who commissioned the construction, dispatched her contractor and rallied support from President William Ruto and friends to give the grieving family a new home.",
+  "seoTitle": "Esther Passaris Built Baby Elias's Family Home in Kericho",
+  "seoDescription": "Esther Passaris commissioned a three-bedroom home for Elias Kibet Rono's family in Kericho. Inside the story behind the misleading social media claims.",
+  "feature": "ce435efc-6456-4ae2-87bb-438020ed09c2",
   "photos": [
     {
-      "id": "8efc3243-074f-43d4-a35e-bf556ae9cc02",
-      "file": "standard.jpg",
-      "credit": "Standard Digital / Facebook",
-      "creditUrl": "https://www.facebook.com/standardkenya/posts/pfbid034kZhneJ6rfToEDHg5pPMTSqikZGSJquJLkmbfu7BpEYjbS1KwrqrFUkChL3uzmUXl",
-      "altText": "Esther Passaris and the family stand behind an orange ribbon at the Kericho home handover",
-      "caption": "Esther Passaris stands with the family at the ribbon during the 23 December handover in Samisbei, Kericho County.",
-      "eventDate": "2026-12-23"
-    },
-    {
-      "id": "48bc0862-a7ac-4cc5-994f-56759e534ed2",
+      "id": "ce435efc-6456-4ae2-87bb-438020ed09c2",
       "file": "house-nick.jpg",
       "credit": "Shared by Nick Koech Tinget / Facebook. Photographer unlisted.",
       "creditUrl": "https://www.facebook.com/nick.koech.9404/posts/pfbid0iexzanufoMkKAmohc6sQBxDH9pTS9UaYZZNxVVSHDXi2i2pGGCHDJgA7j5tizpXcl",
@@ -27,22 +18,10 @@
       "id": "c01ca661-b6ed-4b48-9d2b-855e503da1ff"
     },
     {
-      "id": "89489ecd-f830-470a-899f-6caa055d9ae4",
-      "file": "progress-mosiria.jpg",
-      "credit": "Geoffrey Mosiria KE / Facebook. Photographer unlisted.",
-      "creditUrl": "https://www.facebook.com/kiongozi.mosiriake/posts/pfbid02qNdJxguNnoJ1gQrTJp2jm6fVpWqW9663aeBVzi3J4F7AN5B9ojvaKCqSrpKKeRQSl",
-      "altText": "Workers lay concrete blocks for the walls of the family home in Kericho",
-      "caption": "Workers build the walls of the Rono family home. Mosiria shared this construction photograph on 12 December and thanked Passaris for working with him.",
-      "eventDate": null
+      "id": "89489ecd-f830-470a-899f-6caa055d9ae4"
     },
     {
-      "id": "25e66a50-a577-4b2a-84a8-1180c1c5b700",
-      "file": "mosiria.jpg",
-      "credit": "Geoffrey Mosiria KE / Facebook. Photographer unlisted.",
-      "creditUrl": "https://www.facebook.com/reel/4768922509994175/",
-      "altText": "Geoffrey Mosiria holds a microphone while addressing a gathering in Kericho",
-      "caption": "Geoffrey Mosiria speaks to mourners at Elias’s burial in Kericho.",
-      "eventDate": "2026-12-23"
+      "id": "8efc3243-074f-43d4-a35e-bf556ae9cc02"
     }
   ],
   "contentJson": {
@@ -56,7 +35,7 @@
         "content": [
           {
             "type": "text",
-            "text": "A day of tears and a new beginning"
+            "text": "The story the bloggers left out"
           }
         ]
       },
@@ -65,64 +44,24 @@
         "content": [
           {
             "type": "text",
-            "text": "On 23 December, Edwin and Sharon Kemei buried their five-year-old son, Elias Kibet Rono, in Samisbei village, Kericho County. They were also handed a furnished three-bedroom home. At the ribbon, Nairobi Woman Representative Esther Passaris stood with the family. That morning’s farewell and the handover were part of the same day, nearly a month after Elias fell into an uncovered sewer manhole along Bunyala Road in Nairobi. "
-          },
-          {
-            "type": "text",
-            "text": "Passaris’s account of the handover",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://x.com/EstherPassaris/status/2135984510990753930"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "paragraph",
-        "content": [
-          {
-            "type": "text",
-            "text": "Passaris commissioned the house, sent her Nairobi contractor, Oris, to Kericho and coordinated the work from South Africa. At the burial, former Nairobi County official Geoffrey Mosiria described helping to make time for the build and thanked Passaris for coming through for the family. He had already acknowledged working with her while the walls were going up. "
-          },
-          {
-            "type": "text",
-            "text": "Mosiria at the burial, 26:49–27:30",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=1609s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "His 12 December update",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.facebook.com/kiongozi.mosiriake/posts/pfbid02qNdJxguNnoJ1gQrTJp2jm6fVpWqW9663aeBVzi3J4F7AN5B9ojvaKCqSrpKKeRQSl"
-                }
-              }
-            ]
+            "text": "Photographs of a finished bungalow circulated after five-year-old Elias Kibet Rono was buried in Kericho. Several bloggers held it up as proof that Geoffrey Mosiria had fulfilled a promise to build the family a house. The burial and handover recordings give a different account of how it was built. Nairobi Woman Representative Esther Passaris commissioned the work, sent her Nairobi contractor, Oris, to Kericho and raised support from President William Ruto, other leaders and friends."
           }
         ]
       },
       {
         "type": "figure",
         "attrs": {
-          "mediaId": "48bc0862-a7ac-4cc5-994f-56759e534ed2"
+          "mediaId": "c01ca661-b6ed-4b48-9d2b-855e503da1ff"
         }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Leaving out the person who engaged the contractor and kept the project going changed the story the pictures told. A photograph could show that a house stood in Samisbei. It took the people who commissioned and built it to explain how it came to be there."
+          }
+        ]
       },
       {
         "type": "heading",
@@ -132,7 +71,7 @@
         "content": [
           {
             "type": "text",
-            "text": "How Esther Passaris made the family home a reality"
+            "text": "A mother’s compassion for a grieving family"
           }
         ]
       },
@@ -141,11 +80,11 @@
         "content": [
           {
             "type": "text",
-            "text": "The work began with a visit. Passaris wanted to see the family before leaving for South Africa, and Mosiria helped her reach them. She met Edwin and Sharon and contributed KSh 100,000. As the family prepared to bury Elias, Passaris also pressed Governor Johnson Sakaja and Nairobi County for a response on accountability and compensation. "
+            "text": "Elias fell into an uncovered sewer manhole along Nairobi’s Bunyala Road on 30 November 2026. Search teams recovered his body from the Ngong River in Mukuru the following day. His parents, Edwin and Sharon Kemei, were preparing to bury him in Kericho when Passaris went to see them. She gave the family KSh 100,000 during "
           },
           {
             "type": "text",
-            "text": "Passaris’s first visit",
+            "text": "that first visit",
             "marks": [
               {
                 "type": "link",
@@ -157,11 +96,20 @@
           },
           {
             "type": "text",
-            "text": " · "
+            "text": "."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Passaris kept in touch with the family and pressed Nairobi Governor Johnson Sakaja for "
           },
           {
             "type": "text",
-            "text": "Earlier coverage of the county deadline",
+            "text": "a response on accountability and compensation",
             "marks": [
               {
                 "type": "link",
@@ -170,14 +118,12 @@
                 }
               }
             ]
+          },
+          {
+            "type": "text",
+            "text": ". She also turned her attention to where the family would live after the funeral. They had one room in Samisbei. She asked them for time to arrange a permanent home and stayed involved through the handover."
           }
         ]
-      },
-      {
-        "type": "figure",
-        "attrs": {
-          "mediaId": "c01ca661-b6ed-4b48-9d2b-855e503da1ff"
-        }
       },
       {
         "type": "heading",
@@ -187,7 +133,7 @@
         "content": [
           {
             "type": "text",
-            "text": "The contractor she sent from Nairobi"
+            "text": "How Passaris built the family a three-bedroom home"
           }
         ]
       },
@@ -196,35 +142,7 @@
         "content": [
           {
             "type": "text",
-            "text": "At the funeral, Passaris recalled calling Oris, who worked for her in Nairobi. She asked him to leave his Nairobi project, travel to Kericho and check with the chief that the land belonged to the family before work started. At the house dedication, she explained that Dennis met Oris and helped arrange the site. Passaris was in South Africa on Pan-African Parliament duties. She received photographs and requests from the site and helped arrange materials by phone. "
-          },
-          {
-            "type": "text",
-            "text": "Funeral account, 44:11",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=2651s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "Handover account, 17:32",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1052s"
-                }
-              }
-            ]
+            "text": "Passaris was in South Africa on Pan-African Parliament duties when she called Oris, a contractor who worked for her in Nairobi. She told him to pause his Nairobi project, go to Kericho and speak to the chief to confirm the plot belonged to the family. At the dedication she recalled that Dennis met Oris and helped settle where the house would stand. From abroad, she followed progress by phone, received photographs from the site and helped arrange materials."
           }
         ]
       },
@@ -235,14 +153,11 @@
         }
       },
       {
-        "type": "heading",
-        "attrs": {
-          "level": 2
-        },
+        "type": "paragraph",
         "content": [
           {
             "type": "text",
-            "text": "President Ruto, friends and the support behind the project"
+            "text": "She asked for three bedrooms so Edwin and Sharon would have enough room for their family. In Kericho she said Ruto was the first to contribute and Deputy President Kithure Kindiki was the second. At the dedication she also thanked Kericho Senator Aaron Cheruiyot and other leaders and friends. She credited former senator Charles Keter with helping supply water. Oris and the team on site carried out the build."
           }
         ]
       },
@@ -251,118 +166,7 @@
         "content": [
           {
             "type": "text",
-            "text": "Passaris told mourners that President William Ruto was the first person to give her support for the house and that Deputy President Kithure Kindiki followed. At the dedication she also acknowledged Kericho Senator Aaron Cheruiyot and contributions from other leaders and friends. She said former senator Charles Keter provided water. The acknowledgements show how she brought financial and practical help together to deliver the build. "
-          },
-          {
-            "type": "text",
-            "text": "Contributors at the burial, 45:22",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=2722s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "Contributors at the dedication, 18:20",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1100s"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "embed",
-        "attrs": {
-          "provider": "youtube",
-          "url": "https://www.youtube-nocookie.com/embed/E4gZ0OgLbTE?start=2375",
-          "title": "Official livestream of Elias Kibet Rono’s burial",
-          "caption": "Esther Passaris Official / YouTube. The player opens at 39:35."
-        }
-      },
-      {
-        "type": "paragraph",
-        "content": [
-          {
-            "type": "text",
-            "text": "Video chapters ",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": "26:49 Mosiria describes his role",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=1609s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "44:11 Passaris sends Oris to Kericho",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=2651s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "45:22 Ruto and Kindiki acknowledged",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=2722s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "53:03 Oris called forward",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=3183s"
-                }
-              }
-            ]
+            "text": "Passaris described the move from a one-room dwelling to a furnished house as part of a 17-day effort. A 12 December photograph shows workers raising the walls, and the family received the house on 23 December. Those milestones leave the exact number of construction days unconfirmed. She said some finishing work would follow in January."
           }
         ]
       },
@@ -374,7 +178,7 @@
         "content": [
           {
             "type": "text",
-            "text": "From a single room to a furnished three-bedroom home"
+            "text": "A day of tears, love and hope"
           }
         ]
       },
@@ -383,11 +187,11 @@
         "content": [
           {
             "type": "text",
-            "text": "Passaris said she asked for a three-bedroom design to give the family enough room as their children grew. In her 24 December statement, she described 17 days spent transforming the family’s housing and said some finishing work would continue in January. Mosiria’s 12 December photograph shows the walls going up and the family received the home on 23 December. Those dates establish milestones. They leave the exact length of the physical build open. "
+            "text": "Passaris travelled to Samisbei for Elias’s burial on 23 December. At the handover she stood with the family beside the ribbon. Later, in her "
           },
           {
             "type": "text",
-            "text": "Passaris’s 24 December statement",
+            "text": "24 December statement",
             "marks": [
               {
                 "type": "link",
@@ -399,29 +203,14 @@
           },
           {
             "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "12 December construction update",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.facebook.com/kiongozi.mosiriake/posts/pfbid02qNdJxguNnoJ1gQrTJp2jm6fVpWqW9663aeBVzi3J4F7AN5B9ojvaKCqSrpKKeRQSl"
-                }
-              }
-            ]
+            "text": ", she returned to Edwin’s account of the day Elias died and described what it meant to grieve with the family while handing them a furnished home."
           }
         ]
       },
       {
-        "type": "embed",
+        "type": "figure",
         "attrs": {
-          "provider": "youtube",
-          "url": "https://www.youtube-nocookie.com/embed/wRQHvW9zeB0",
-          "title": "Handover and dedication of the Rono family home",
-          "caption": "Kenya Digital News / YouTube. Passaris explains how the house was built and thanks the people who helped."
+          "mediaId": "8efc3243-074f-43d4-a35e-bf556ae9cc02"
         }
       },
       {
@@ -429,42 +218,27 @@
         "content": [
           {
             "type": "text",
-            "text": "Video chapters ",
-            "marks": [
-              {
-                "type": "bold"
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": "17:32 How the construction was organised",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1052s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "18:20 Who supported the project",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1100s"
-                }
-              }
-            ]
+            "text": "Before the mourners, Passaris called forward Oris and publicly identified him as the contractor who built the house. She thanked him and the people who helped get it ready. At the dedication she returned to what the house could offer the family and what it could never give back."
           }
         ]
+      },
+      {
+        "type": "embed",
+        "attrs": {
+          "provider": "youtube",
+          "url": "https://www.youtube-nocookie.com/embed/E4gZ0OgLbTE?start=2375",
+          "title": "Elias Kibet Rono’s burial in Kericho",
+          "caption": "The burial service in Samisbei, including Passaris’s remarks. Esther Passaris Official / YouTube."
+        }
+      },
+      {
+        "type": "embed",
+        "attrs": {
+          "provider": "youtube",
+          "url": "https://www.youtube-nocookie.com/embed/wRQHvW9zeB0",
+          "title": "Dedication and handover of the Rono family home",
+          "caption": "The dedication and handover of the family home. Kenya Digital News / YouTube."
+        }
       },
       {
         "type": "heading",
@@ -474,7 +248,7 @@
         "content": [
           {
             "type": "text",
-            "text": "What the bloggers left out"
+            "text": "When bloggers got the story wrong"
           }
         ]
       },
@@ -483,359 +257,23 @@
         "content": [
           {
             "type": "text",
-            "text": "The online accounts range from reporting Mosiria’s pledge of support to crediting him with delivering the completed bungalow. They should be read separately. The speeches name the person who commissioned the work and the contractor who supervised it. The records also show that Mosiria’s help started before the funeral."
-          }
-        ]
-      },
-      {
-        "type": "evidenceCard",
-        "content": [
+            "text": "In a "
+          },
           {
-            "type": "paragraph",
-            "content": [
+            "type": "text",
+            "text": "23 December Facebook post",
+            "marks": [
               {
-                "type": "text",
-                "text": "Kennie Balo · Facebook · 23 December 2026",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
+                "type": "link",
+                "attrs": {
+                  "href": "https://www.facebook.com/HonKennieBalo/posts/pfbid02Gk1rxTM69PyAbq1rh7SrdnSopQruTCNiv5PZ5ZdV2DGPZKpmWsVNCSHAjnzhoYUwl"
+                }
               }
             ]
           },
           {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the post said ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "The post presented the finished bungalow as a promise Mosiria made and fulfilled. It left the commission and Oris out of the account."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the recording adds ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "Passaris described sending Oris from Nairobi to start the work after confirming the site."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Original post",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://www.facebook.com/HonKennieBalo/posts/pfbid02Gk1rxTM69PyAbq1rh7SrdnSopQruTCNiv5PZ5ZdV2DGPZKpmWsVNCSHAjnzhoYUwl"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": " · "
-              },
-              {
-                "type": "text",
-                "text": "Watch at 44:11",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=2651s"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "evidenceCard",
-        "content": [
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Omwamba · X · 23 December 2026",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the post said ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "The post said Mosiria had fulfilled his promise to build the family a home. It omitted Passaris’s direction of the work and the contractor’s role."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the recording adds ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "At the funeral Passaris publicly identified Oris as the contractor who built the house."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Original post",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://x.com/omwambaKE/status/2135760493625127360"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": " · "
-              },
-              {
-                "type": "text",
-                "text": "Watch at 53:09",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=3189s"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "evidenceCard",
-        "content": [
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Omwamba · X · 13 December 2026",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the post said ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "The earlier post linked the work underway to Mosiria’s promise to support the family. It left the arrangements for the build unexplained."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the recording adds ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "At the dedication Passaris named her contractor and described who met him at the site."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Original post",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://x.com/omwambaKE/status/2131923836710859214"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": " · "
-              },
-              {
-                "type": "text",
-                "text": "Watch at 17:32",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1052s"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "type": "evidenceCard",
-        "content": [
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Esther Passaris · X · 24 December 2026",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the post said ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "Passaris described the furnished home as a collective effort and gave 17 days as the span of the wider intervention."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "What the recording adds ",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": "Her account at the dedication identifies the contractor, the materials she arranged and the leaders and friends she approached."
-              }
-            ]
-          },
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Original post",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://x.com/EstherPassaris/status/2135984510990753930"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "text",
-                "text": " · "
-              },
-              {
-                "type": "text",
-                "text": "Watch at 18:20",
-                "marks": [
-                  {
-                    "type": "link",
-                    "attrs": {
-                      "href": "https://www.youtube.com/watch?v=wRQHvW9zeB0&t=1100s"
-                    }
-                  }
-                ]
-              }
-            ]
+            "type": "text",
+            "text": ", Kennie Balo described the completed bungalow as the house Mosiria had promised to build. The post celebrated the promise as fulfilled and left out Passaris’s commission to Oris. The contractor who did the work went unnamed."
           }
         ]
       },
@@ -844,7 +282,89 @@
         "content": [
           {
             "type": "text",
-            "text": "Radio47 and TUKO also described the home as a promise Mosiria had delivered. TUKO reported that he mobilised engineers and materials. The Star credited support from both Mosiria and Passaris. Passaris’s recorded account supplies the detail that the single-credit accounts miss. She commissioned Oris and coordinated his work, alongside contributions from others. "
+            "text": "On X that afternoon, "
+          },
+          {
+            "type": "text",
+            "text": "Omwamba said Mosiria had fulfilled his promise to build the family a home",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://x.com/omwambaKE/status/2135760493625127360"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ". There was no mention of Passaris sending Oris from Nairobi, organising materials or raising money for the project. Her account at the burial identifies precisely the work the post attributed elsewhere."
+          }
+        ]
+      },
+      {
+        "type": "embed",
+        "attrs": {
+          "provider": "x",
+          "url": "https://x.com/omwambaKE/status/2135760493625127360",
+          "title": "Omwamba on X, 23 December 2026",
+          "caption": "Omwamba’s post crediting Mosiria with fulfilling a promise to build the home.",
+          "showOriginal": true
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Omwamba’s "
+          },
+          {
+            "type": "text",
+            "text": "earlier post of 13 December",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://x.com/omwambaKE/status/2131923836710859214"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " made a narrower claim. It connected the construction underway to Mosiria’s promise to support the family and reported that work had begun. That is materially different from saying he delivered the completed house. Read together, the two posts show how a pledge of support became a claim about who built it."
+          }
+        ]
+      },
+      {
+        "type": "embed",
+        "attrs": {
+          "provider": "x",
+          "url": "https://x.com/omwambaKE/status/2131923836710859214",
+          "title": "Omwamba on X, 13 December 2026",
+          "caption": "Omwamba’s earlier account of construction underway and Mosiria’s promise of support.",
+          "showOriginal": true
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "TUKO",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://www.tuko.co.ke/people/family/650762-geoffrey-mosiria-fulfils-promise-building-3-bedroom-bungalow-late-baby-eliass-family/"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " also framed the completed bungalow as Mosiria’s promise delivered and credited him with mobilising engineers and supplies. "
           },
           {
             "type": "text",
@@ -860,35 +380,7 @@
           },
           {
             "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "TUKO",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.tuko.co.ke/people/family/650762-geoffrey-mosiria-fulfils-promise-building-3-bedroom-bungalow-late-baby-eliass-family/"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "The Star",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://the-star.co.ke/news/2026-12-24-tears-as-elias-kibet-5-is-laid-to-rest-family-handed-new-home"
-                }
-              }
-            ]
+            "text": " said he unveiled the house and mobilised support. Neither account told readers that Passaris commissioned Oris. The publishers should correct their coverage to name Passaris and her contractor, and give readers a clear account of the contributions that followed."
           }
         ]
       },
@@ -900,7 +392,7 @@
         "content": [
           {
             "type": "text",
-            "text": "What Geoffrey Mosiria actually said at the burial"
+            "text": "Mosiria should publicly clear the air"
           }
         ]
       },
@@ -909,27 +401,11 @@
         "content": [
           {
             "type": "text",
-            "text": "Mosiria described calling Passaris after he learned how soon the burial was planned, then speaking to Elias’s father about allowing time to build. He thanked Passaris for her help. His earlier public update also thanked her and described construction as shared work. Those accounts match the family support he had already helped organise. He connected Passaris with the parents, accompanied them to the post-mortem and appealed for funeral contributions. Aasai TV reported that he helped the family secure legal representation. "
+            "text": "Mosiria helped connect Passaris with the parents, "
           },
           {
             "type": "text",
-            "text": "Mosiria’s remarks, 26:49",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://www.youtube.com/watch?v=E4gZ0OgLbTE&t=1609s"
-                }
-              }
-            ]
-          },
-          {
-            "type": "text",
-            "text": " · "
-          },
-          {
-            "type": "text",
-            "text": "Funeral support",
+            "text": "supported funeral arrangements",
             "marks": [
               {
                 "type": "link",
@@ -941,11 +417,11 @@
           },
           {
             "type": "text",
-            "text": " · "
+            "text": " and, according to "
           },
           {
             "type": "text",
-            "text": "Legal assistance",
+            "text": "Aasai TV",
             "marks": [
               {
                 "type": "link",
@@ -954,14 +430,37 @@
                 }
               }
             ]
+          },
+          {
+            "type": "text",
+            "text": ", helped the family find legal representation. In a "
+          },
+          {
+            "type": "text",
+            "text": "12 December public update",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "https://www.facebook.com/kiongozi.mosiriake/posts/pfbid02qNdJxguNnoJ1gQrTJp2jm6fVpWqW9663aeBVzi3J4F7AN5B9ojvaKCqSrpKKeRQSl"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ", he thanked Passaris and described the building work as a shared effort. At the burial he also thanked her for coming through for the family."
           }
         ]
       },
       {
-        "type": "figure",
-        "attrs": {
-          "mediaId": "25e66a50-a577-4b2a-84a8-1180c1c5b700"
-        }
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Sauti Mtaani News calls on Mosiria to clarify for the audiences who saw those posts that Passaris commissioned the house and engaged Oris, and to explain how she brought together the support that delivered it. His acknowledgement in Kericho deserves to reach the same readers who were told that he built the house."
+          }
+        ]
       },
       {
         "type": "heading",
@@ -971,7 +470,7 @@
         "content": [
           {
             "type": "text",
-            "text": "A home delivered, but the pursuit of justice continues"
+            "text": "Giving credit where it is due"
           }
         ]
       },
@@ -980,19 +479,7 @@
         "content": [
           {
             "type": "text",
-            "text": "For Edwin and Sharon, the handover gave their family a place to return to. It came on a day no parent should have to live through. The manhole that took Elias’s life was left open on a busy road. The family still deserves answers about who was responsible for making it safe, and Nairobi residents have a stake in seeing those answers lead to a safer city. "
-          },
-          {
-            "type": "text",
-            "text": "Earlier coverage of the family’s pursuit of accountability",
-            "marks": [
-              {
-                "type": "link",
-                "attrs": {
-                  "href": "https://news.sautimtaani.site/news/passaris-nairobi-county-compensation-elias-kibet-rono"
-                }
-              }
-            ]
+            "text": "Edwin and Sharon now have a permanent home in the village where they laid Elias to rest. That was the practical help Passaris set out to offer when she first visited the family. It took a contractor, people willing to give and someone prepared to keep the job moving. Responsible reporting should name them. Nairobi County still owes the family answers about the open manhole that cost Elias his life."
           }
         ]
       }

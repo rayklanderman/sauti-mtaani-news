@@ -44,11 +44,12 @@ async function main() {
   richTextSchema.parse(release.contentJson);
   const content = release.contentJson.content;
   const figures = content.filter((node) => node.type === "figure");
-  const videos = content.filter((node) => node.type === "embed");
-  if (!release.headline || !release.standfirst || figures.length !== 4 || new Set(figures.map((node) => node.attrs?.mediaId)).size !== 4
+  const videos = content.filter((node) => node.type === "embed" && node.attrs?.provider === "youtube");
+  if (!release.headline || !release.standfirst || figures.length !== 3 || new Set(figures.map((node) => node.attrs?.mediaId)).size !== 3
     || !release.photos.some((photo) => photo.id === release.feature)
     || figures.some((node) => node.attrs?.mediaId === release.feature)
-    || content.filter((node) => node.type === "evidenceCard").length < 4
+    || content.some((node) => node.type === "evidenceCard" || node.type === "table")
+    || content.filter((node) => node.type === "embed" && node.attrs?.showOriginal === true).length !== 2
     || videos[0]?.attrs?.url !== "https://www.youtube-nocookie.com/embed/E4gZ0OgLbTE?start=2375"
     || videos[1]?.attrs?.url !== "https://www.youtube-nocookie.com/embed/wRQHvW9zeB0" || videos.length !== 2) {
     throw new Error("The revision is missing required copy, images or chaptered videos.");
@@ -58,7 +59,7 @@ async function main() {
     for (const photo of release.photos) {
       if (photo.file) await processImage(await readFile(join(directory, photo.file)), photo.id === release.feature);
     }
-    console.log("Checked the editorial revision, five distinct photographs and both video embeds.");
+    console.log("Checked the editorial revision, four distinct photographs and both video embeds.");
     return;
   }
 

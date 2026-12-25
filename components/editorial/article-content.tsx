@@ -204,8 +204,29 @@ function renderEmbed(node: RichTextNode): ReactNode {
     );
   }
 
-  // Social networks are linked, not scripted: no third-party tracking pixel and
-  // no CSP relaxation for an embedded post.
+  const originalPost = attrs.showOriginal === true && attrs.provider === "x"
+    ? url.match(/^https:\/\/(?:www\.)?x\.com\/[A-Za-z0-9_]+\/status\/(\d{10,22})(?:[/?#]|$)/)?.[1]
+    : null;
+  if (originalPost) {
+    return (
+      <figure className="my-7 max-w-[550px]">
+        <iframe
+          className="h-[420px] w-full border-0 sm:h-[380px]"
+          src={"https://platform.twitter.com/embed/Tweet.html?id=" + originalPost + "&lang=en&theme=light&dnt=true"}
+          title={title}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        />
+        <figcaption className="mt-1 font-sans text-[13px] leading-5 text-ink-muted">
+          {caption && <>{caption} </>}
+          <a href={url} rel="noopener noreferrer" target="_blank" className="underline underline-offset-2">Original post on X</a>
+        </figcaption>
+      </figure>
+    );
+  }
+
+  // Other social posts use a source link.
   return (
     <figure className="my-8">
       <a
